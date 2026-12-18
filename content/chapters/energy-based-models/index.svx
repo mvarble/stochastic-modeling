@@ -2,4 +2,191 @@
 title: Energy-based models
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import EnergyPlot from './EnergyPlot.svelte';
+	import * as model from './statements/eb-model.md';
+	import * as gradient from './statements/eb-gradient.md';
+	import * as expFamily from './statements/eb-exp-family.md';
+	import * as cd from './statements/eb-cd.md';
+	import * as smEnergy from './statements/eb-sm.md';
+	import * as nce from './statements/eb-nce.md';
+	import * as separated from './statements/eb-separated.md';
+</script>
+
+The generative models of the last two parts describe a law by a map that produces samples from it: the reversed diffusion, or the backward flow.
+An older description specifies a density up to its normalising constant, $p(x) \propto e^{-E(x)}$, through a scalar function $E$ called the *energy*.
+This is the Gibbs law of [](chap:langevin), with the energy as its potential; the machine-learning literature calls a statistical model of this form an *energy-based model*.
+An energy is a more flexible object than a map, because any function bounded below with $e^{-E}$ integrable defines a law, and it composes well: adding energies multiplies densities, so constraints and conditions can be imposed by adding terms.
+Its drawback is that neither the normalising constant nor samples are available, and both are needed to fit it by maximum likelihood.
+
+This chapter describes how energies are fitted, by four methods: maximum likelihood with sampled gradients, contrastive divergence, score matching, and noise-contrastive estimation.
+Samples from a fitted energy are drawn by the Langevin algorithms of [](chap:langevin), whose convergence rate is governed by a log-Sobolev constant, and the difficulty of mixing between modes is the theme that connects all four methods.
+The chapter uses [](chap:processes), [](chap:langevin) and [](chap:score-matching).
+
+# Gibbs models and their likelihood
+
+<Statement {...model} />
+
+The expected negative log-likelihood of [%full](statement:pr-mle) is, for a model of this form,
+
+$$
+	\ell(\theta) \defeq \int -\log p_\theta \, \rmd \mu_\star = \int E_\theta \, \rmd \mu_\star + \log Z(\theta),
+$$
+
+and the difficulty is entirely in the second term, which is an integral over $\bbR^d$ that cannot be computed in high dimension.
+Its gradient, however, is an expectation under the model.
+
+<Statement {...gradient} />
+
+<Proof>
+
+The domination hypothesis allows differentiation under the integral sign, so
+
+$$
+	\nabla_\theta Z(\theta) = -\int \nabla_\theta E_\theta(x) \, e^{-E_\theta(x)} \, \rmd x,
+$$
+
+and dividing by $Z(\theta)$ gives $\nabla_\theta \log Z(\theta) = -\int \nabla_\theta E_\theta \, \rmd \mu_\theta$.
+The same hypothesis, with $\mu_\star$ in place of Lebesgue measure, allows differentiation of $\int E_\theta \, \rmd \mu_\star$.
+
+</Proof>
+
+The gradient is a difference of two averages of the same function: one under the data, which lowers the energy where the data are, and one under the model, which raises it where the model puts mass.
+They are called the *positive* and the *negative phase*.
+At a stationary point the two averages agree, so maximum likelihood fits the model by matching the expectations of the functions $\nabla_\theta E_\theta$.
+For exponential families this is the whole story.
+
+<Statement {...expFamily} />
+
+<Proof>
+
+By [%full](statement:eb-gradient), $\nabla \ell(\theta) = \EE_\star[T] - \EE_\theta[T]$.
+Differentiating $\EE_\theta[T] = Z(\theta)^\inv \int T e^{-\theta \cdot T} \, \rmd x$ once more under the integral gives $\nabla^2 \log Z(\theta) = \Cov_\theta(T)$, which is positive semidefinite, so $\ell$ is convex, and strictly so when no nontrivial linear combination of the components of $T$ is constant.
+A stationary point of a convex function is a minimiser.
+
+</Proof>
+
+A Gaussian is the exponential family with $T(x) = (x, x x^\T)$, and its maximum-likelihood estimator matches the mean and the covariance.
+
+The negative phase is estimated by sampling from $\mu_\theta$, which, for a general energy, means running a Markov chain with invariant law $\mu_\theta$: the unadjusted or Metropolis-adjusted Langevin algorithm of [](chap:langevin), started anywhere and run long enough to forget its start.
+One gradient step thus costs a full run of a sampler, and the run must be long enough to visit every mode of the model in the right proportion.
+By [%full](statement:lv-exponential) the required time is of the order of the reciprocal log-Sobolev constant of $\mu_\theta$, which for a multimodal energy can be exponentially large in the height of the barriers between modes, as the plot of [](chap:langevin) showed.
+
+# Contrastive divergence
+
+Hinton's *contrastive divergence* [](cite:hinton2002) replaces the long run by a short one, started at the data.
+
+<Statement {...cd} />
+
+<Proof>
+
+For a fixed law $\nu$ with $\int E_\theta \, \rmd \nu$ finite, $\KL(\nu \mid \mu_\theta) = \int \log \rmd \nu / \rmd x \, \rmd \nu + \int E_\theta \, \rmd \nu + \log Z(\theta)$ when $\nu$ has a density, so in the difference of the statement the normalising constant cancels, and with $\nu = \mu_\star K_\theta^k$ held fixed the gradient of the difference is $\int \nabla_\theta E_\theta \, \rmd \mu_\star - \int \nabla_\theta E_\theta \, \rmd \nu$.
+The difference is nonnegative by the data-processing inequality of [%full](statement:pr-kl-props), applied to the kernel $K_\theta^k$, which leaves $\mu_\theta$ invariant.
+If $\mu_\star = \mu_{\theta_\star}$, then $\mu_\star K_{\theta_\star}^k = \mu_\star$ and the two terms of $g_k(\theta_\star)$ coincide.
+If $K_\theta^k(x, \cdot) \to \mu_\theta$ in total variation for every $x$ and $\nabla_\theta E_\theta$ is bounded, dominated convergence gives the limit.
+
+</Proof>
+
+Three remarks qualify the method.
+The direction $g_k$ is not the gradient of the contrastive divergence, because it ignores the dependence of $\mu_\star K_\theta^k$ on $\theta$; it is not the gradient of any function in general, and the iteration need not converge.
+When the model is well specified, the true parameter is a stationary point of the iteration for every $k$, which is the method's justification.
+When the model is misspecified, as it always is, the stationary points of $g_k$ differ from the maximum-likelihood estimator, and a chain started at the data and run for a few steps cannot correct the relative masses of modes it never leaves.
+*Persistent* contrastive divergence keeps the chains from one step of $\theta$ to the next instead of restarting them at the data, and so approximates the long run of the negative phase without paying for it at every step.
+Du and Mordatch [](cite:du2019) trained neural energies on images in this way, with Langevin chains and a buffer of past samples.
+
+For a single small step of the unadjusted Langevin algorithm, contrastive divergence reduces to the score matching of the next section.
+A Taylor expansion of $T(x - h \nabla E_\theta(x) + \sqrt{2 h} \, \bfxi)$ with $\bfxi \sim \calN(0, I)$, for an exponential family $E_\theta = \theta \cdot T$, gives
+
+$$
+	g_1(\theta) = h \int \big( D T \, \nabla_x E_\theta - \Delta T \big) \, \rmd \mu_\star + o(h),
+$$
+
+which is $h / 2$ times the gradient of the score-matching loss of [%full](statement:eb-sm); the routine control of the remainder is omitted.
+So contrastive divergence with short chains inherits the defects of score matching, and the plot at the end of the chapter shows both misjudging the masses of the modes.
+
+# Score matching and noise-contrastive estimation
+
+The score of $p_\theta$ is $-\nabla_x E_\theta$, which does not involve $Z(\theta)$, so the score-matching loss of [%full](statement:sm-implicit) can be applied directly.
+This was its original purpose [](cite:hyvarinen2005).
+
+<Statement {...smEnergy} />
+
+<Proof>
+
+Substitute $s = -\nabla_x E_\theta$ in [%full](statement:sm-implicit), for which $\abs{s}^2 = \abs{\nabla_x E_\theta}^2$ and $\divg s = -\Delta_x E_\theta$.
+For the exponential family, $\nabla_x E_\theta = D T^\T \theta$, so the loss is the quadratic $\theta^\T A \theta - 2 b^\T \theta$, minimised at the solution of $A \theta = b$.
+
+</Proof>
+
+For exponential families, score matching is therefore computed by solving one linear system, with no sampling at all.
+Nothing in it, however, makes the minimiser normalisable: the loss is defined for every $\theta$, including those for which $e^{-E_\theta}$ is not integrable, and the minimiser over the whole parameter space may be such a $\theta$, as the plot below shows for a polynomial energy of high degree.
+More important is a defect shared with contrastive divergence: score matching is insensitive to the masses of well-separated modes.
+
+<Statement {...separated} />
+
+<Proof>
+
+Write $q_w$ for the density of $\mu_w$ and $\varphi_\pm$ for the two Gaussian densities.
+The score of $\mu_w$ is $\nabla \log q_w = r_w \nabla \log \varphi_- + (1 - r_w) \nabla \log \varphi_+$, with $r_w$ the posterior probability of the first component, so
+
+$$
+	\nabla \log q_w - \nabla \log q_{w'} = (r_w - r_{w'}) \big( \nabla \log \varphi_- - \nabla \log \varphi_+ \big) = -(r_w - r_{w'}) \, 2 a.
+$$
+
+The posterior probabilities differ appreciably only where the two components have comparable density, a slab of width of order one around the hyperplane through the origin orthogonal to $a$, and both $\mu_w$ and $\mu_{w'}$ put mass of order $e^{-\abs{a}^2 / 2}$ there; on the rest of the space $\abs{r_w - r_{w'}}$ is bounded by the ratio of the two component densities, which is of the same order.
+Integrating gives a bound $C \abs{a}^2 e^{-c \abs{a}^2}$ for constants that depend only on $w$ and $w'$; the routine estimates are omitted.
+
+</Proof>
+
+So for two well-separated modes the Fisher divergence cannot tell the weights apart, while the relative entropy $\KL(\mu_w \mid \mu_{w'})$ tends to the positive limit $w \log(w / w') + (1 - w) \log\big( (1 - w) / (1 - w') \big)$.
+Score matching learns the shape of each mode and leaves their proportions undetermined; maximum likelihood, through its negative phase, sees them.
+The same is true of denoising score matching at a small noise level; at large noise levels the modes merge and the weights become visible, which is one reason the multilevel loss of [%full](statement:sm-multilevel) works better than a single level.
+
+The last method turns density estimation into classification, the statistical problem of predicting a label from a point.
+Let $\nu$ be a law with a known positive density $q$, the *noise*, from which samples are cheap.
+Draw a label $\bfc$ uniform on $\{0, 1\}$, and then $\bfx \sim \mu_\star$ if $\bfc = 1$ and $\bfx \sim \nu$ if $\bfc = 0$.
+A *classifier* is a function $h$ whose value $h(x)$ is a log-odds, a model for $\log \big( \rmP(\bfc = 1 \mid \bfx = x) / \rmP(\bfc = 0 \mid \bfx = x) \big)$, and it is fitted by the *logistic loss*, the expected negative log-likelihood of the label under the model $\rmP(\bfc = 1 \mid \bfx = x) = (1 + e^{-h(x)})^\inv$.
+
+<Statement {...nce} />
+
+<Proof>
+
+The loss is $\frac{1}{2} \int \big( p_\star \log(1 + e^{-h}) + q \log(1 + e^{h}) \big) \rmd x$, and for each $x$ the integrand is a strictly convex function of the number $h(x)$, with derivative $-p_\star / (1 + e^{h}) + q e^{h} / (1 + e^{h})$, which vanishes exactly at $e^{h} = p_\star / q$.
+So the loss is minimised pointwise by $h = \log(p_\star / q)$, and with $h = -E - c - \log q$ this is $e^{-E - c} = p_\star$.
+
+</Proof>
+
+The normalising constant enters as a parameter $c$ to be estimated along with the energy, and the theorem says that at the optimum it is the logarithm of the true normalising constant: the classifier normalises the model for free.
+The method of Gutmann and Hyvärinen [](cite:gutmann2010) is this one, with $\mu_\star$ replaced by the sample and the class of energies restricted to a model.
+Its weakness is the choice of $\nu$: if the noise is easy to tell from the data, the classifier succeeds without learning much about the data, and the estimator is inefficient; in high dimension any simple noise is easy to tell from data.
+
+<EnergyPlot>
+
+Energies $E_\theta(x) = \sum_{j = 1}^{K} \theta_j (x / 3)^j$, polynomials of even degree $K$, fitted to $n$ samples from the book's mixture (histogram) by maximum likelihood, computed by Newton's method with the normalising constant obtained by quadrature, which is possible only in one dimension; by score matching, the linear system of [%full](statement:eb-sm); and by contrastive divergence with $k$ steps of the unadjusted Langevin algorithm of step $0.05$ from the data, 300 iterations of $\theta \leftarrow \theta - \eta_i \, g_k(\theta)$ with decreasing rates $\eta_i$.
+The readout gives the relative entropy from the data law to each fitted model.
+The score-matching fit can be non-normalisable, and is then not drawn.
+Score matching and contrastive divergence with short chains both misjudge the masses of the modes; longer chains from the data improve contrastive divergence only slowly, because they rarely move between modes, while maximum likelihood, which sees the normalising constant, weighs the modes correctly.
+
+</EnergyPlot>
+
+<History title="Energies, from Ising to Boltzmann machines">
+
+The Gibbs law is older than any of its statistical uses: it is the equilibrium distribution of statistical mechanics, and the energies of Ising models of magnetism are the first energy-based models.
+Hopfield in 1982 [](cite:hopfield1982) proposed a network of binary units with a quadratic energy as a model of associative memory, whose stored patterns are local minima of the energy.
+Ackley, Hinton and Sejnowski in 1985 [](cite:ackley1985) made the units stochastic, sampled from the Gibbs law of the energy, and derived the learning rule of [%full](statement:eb-gradient) for what they called a Boltzmann machine, with its positive and negative phases.
+The cost of the negative phase led Hinton to contrastive divergence in 2002 [](cite:hinton2002).
+LeCun and coauthors [](cite:lecun2006) surveyed the field in 2006 under the name of energy-based learning, treating the energy as a general scoring function, not necessarily tied to a normalised law.
+
+</History>
+
+# Summary
+
+An energy-based model is a Gibbs law $p_\theta \propto e^{-E_\theta}$ ([%full](statement:eb-model)).
+The gradient of its negative log-likelihood is the difference between the data average and the model average of $\nabla_\theta E_\theta$ ([%full](statement:eb-gradient)), and for exponential families the likelihood is convex and its minimiser matches moments ([%full](statement:eb-exp-family)).
+Contrastive divergence estimates the model average with short chains started at the data, which removes the normalising constant and keeps a well-specified parameter stationary, but biases the estimator otherwise ([%full](statement:eb-cd)).
+Score matching applies to energies without their normalising constant and is a linear problem for exponential families ([%full](statement:eb-sm)), but it is blind to the masses of separated modes ([%full](statement:eb-separated)).
+Noise-contrastive estimation fits the energy and its normalising constant as a classifier between data and noise ([%full](statement:eb-nce)).
+The next chapter combines an energy with the flows of Part IV.

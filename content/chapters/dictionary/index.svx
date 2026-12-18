@@ -2,4 +2,81 @@
 title: Dictionary
 ---
 
-Stub.
+The literature on generative models has its own vocabulary, much of it for ideas that have other names in probability, statistics, analysis or optimisation.
+This appendix pairs each term used in the book with its equivalent, or with a precise statement of what it denotes, and with the chapter where it is defined.
+
+# Probability and statistics
+
+| machine-learning term | equivalent | where |
+| --- | --- | --- |
+| generative model | a map whose image of an easily sampled law approximates the data law | [](chap:processes) |
+| model, parameters | a statistical model $(\mu_\theta)_{\theta \in \Theta}$ | [](chap:processes) |
+| loss | a function of $\theta$ that is an expectation under the data law, to be minimised | [](chap:processes) |
+| empirical loss | its average over the sample | [](chap:processes) |
+| training | minimising the empirical loss, usually by stochastic gradient descent | [](chap:processes) |
+| negative log-likelihood, cross-entropy | $\int -\log p_\theta \, \rmd \mu_\star$; relative entropy from the data law plus a constant | [](chap:processes) |
+| mean-squared-error regression | least-squares regression; its minimiser is a conditional expectation | [](chap:score-matching) |
+| predict $\bfy$ from $\bfx$ | estimate $\EE[\bfy \mid \bfx]$ | [](chap:score-matching) |
+| classifier, logit | a model of a conditional probability, and of its log-odds | [](chap:energy-based-models) |
+| memorisation | the exact minimiser of the empirical loss reproduces the sample | [](chap:score-matching) |
+
+# Diffusion models
+
+| machine-learning term | equivalent | where |
+| --- | --- | --- |
+| forward process, noising process | a linear diffusion carrying the data law towards a reference law | [](chap:diffusion-models) |
+| noise schedule | the pair $(\alpha_t, \beta_t)$ of coefficients of the Gaussian noising kernel | [](chap:diffusion-models) |
+| signal-to-noise ratio | $\alpha_t^2 / \beta_t^2$ | [](chap:diffusion-models) |
+| variance preserving, variance exploding | schedules with $\alpha^2 + \beta^2 = 1$, and with $\alpha = 1$ | [](chap:diffusion-models) |
+| score | the gradient of the logarithm of a density | [](chap:continuity-equation) |
+| score network | a model of $(t, x) \mapsto \nabla \log p_t(x)$ | [](chap:score-matching) |
+| score matching | minimising $\EE[\abs{s}^2 + 2 \divg s]$, equivalent to the Fisher divergence | [](chap:score-matching) |
+| denoising score matching | least-squares regression of $-\bfz / \beta$ on the noised point | [](chap:score-matching) |
+| noise prediction, $\epsilon$-prediction | regression of $\bfz$ on the noised point | [](chap:score-matching) |
+| denoiser, $x_0$-prediction | the posterior mean $\EE[\bfx_0 \mid \bfx_t]$ | [](chap:score-matching) |
+| Tweedie's formula | the score of a Gaussian convolution is a posterior mean | [](chap:score-matching) |
+| reverse SDE | the time reversal of the forward diffusion | [](chap:time-reversal) |
+| probability-flow ODE | the flow of $b_t - \frac{1}{2} g^2 \nabla \log p_t$, which has the marginals of the diffusion | [](chap:continuity-equation) |
+| likelihood weighting | the weight $g(t)^2$ in the denoising loss, which makes it a bound on relative entropy | [](chap:diffusion-models) |
+| sampler | a numerical scheme for the reverse equation or the probability flow | [](chap:diffusion-models) |
+| DDIM | the Euler scheme for the probability flow in the noise-to-signal ratio | [](chap:diffusion-models) |
+| guidance | adding the gradient of a log-classifier to the score; an h-transform when the weight is one | [](chap:diffusion-models) |
+| classifier-free guidance | extrapolating between conditional and unconditional score models | [](chap:diffusion-models) |
+
+# Flows and transport
+
+| machine-learning term | equivalent | where |
+| --- | --- | --- |
+| normalising flow | a diffeomorphism with tractable Jacobian, trained by maximum likelihood | [](chap:processes) |
+| continuous normalising flow, neural ODE | the flow of a learned velocity field | [](chap:continuity-equation) |
+| interpolant, probability path | a process $I_t(\bfx_0, \bfx_1)$ joining coupled endpoints, and its marginal laws | [](chap:flow-matching) |
+| conditional velocity | the time derivative of the interpolant for one pair | [](chap:flow-matching) |
+| marginal velocity | the conditional expectation of the conditional velocity given the position | [](chap:flow-matching) |
+| flow matching, conditional flow matching | least-squares regression of the conditional velocity on time and position | [](chap:flow-matching) |
+| rectified flow, reflow | flow matching with straight lines, and replacing the coupling by that of the flow | [](chap:couplings) |
+| straightness | constancy of the velocity along trajectories | [](chap:couplings) |
+| minibatch optimal transport | coupling the points of a batch by an optimal assignment | [](chap:couplings) |
+| bridge matching | regression of the drift of a mixture of bridges; a Markovian projection | [](chap:couplings) |
+| Schrödinger bridge | the path law closest in relative entropy to Brownian motion with given marginals | [](chap:schrodinger-bridges) |
+| entropic optimal transport, Sinkhorn | optimal transport regularised by mutual information, and its alternating projections | [](chap:schrodinger-bridges) |
+
+# Energies
+
+| machine-learning term | equivalent | where |
+| --- | --- | --- |
+| energy-based model | a Gibbs model $p_\theta \propto e^{-E_\theta}$ | [](chap:energy-based-models) |
+| partition function | the normalising constant $Z(\theta)$ | [](chap:energy-based-models) |
+| positive and negative phase | the data and model averages of $\nabla_\theta E_\theta$ in the likelihood gradient | [](chap:energy-based-models) |
+| contrastive divergence | the likelihood gradient with the model average from short chains started at the data | [](chap:energy-based-models) |
+| noise-contrastive estimation | logistic regression between data and a known noise law | [](chap:energy-based-models) |
+| Langevin sampling | the unadjusted or Metropolis-adjusted discretisation of the Langevin diffusion | [](chap:langevin) |
+| temperature | the factor $\epsilon$ in $e^{-V / \epsilon}$, and the noise level $\sqrt{2 \epsilon}$ of the dynamics | [](chap:energy-matching) |
+| energy matching | learning one time-independent potential that transports far from the data and is a Gibbs energy near it | [](chap:energy-matching) |
+
+# Conventions of the literature
+
+The flow-matching literature usually places the noise at $t = 0$ and the data at $t = 1$, so that generation runs forwards in time.
+This book places the data at $t = 0$ throughout.
+A statement from that literature is translated by replacing $t$ by $1 - t$: an interpolant $\psi_t(x_0, x_1)$ with noise $x_0$ and data $x_1$ becomes $I_t(x, y) = \psi_{1 - t}(y, x)$ with data $x$ and noise $y$, and every velocity changes sign.
+The diffusion-model literature, by contrast, already uses the convention of this book, with data at $t = 0$.
+The literature also writes $\sigma_t$ for the noise coefficient $\beta_t$ of a schedule; this book reserves $\sigma$ for diffusion coefficients.

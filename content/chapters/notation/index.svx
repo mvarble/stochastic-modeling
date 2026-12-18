@@ -2,4 +2,95 @@
 title: Notation
 ---
 
-Stub.
+This appendix collects the notation used throughout the book, with the chapter in which each symbol is introduced.
+The conventions are strict, and the most important of them is stated first.
+A function is never named by its argument.
+$p_{\bfx}$ is a function, $p_{\bfx}(x)$ is a number, and $p_{\bfx}(x)$ and $p_{\bfx}(y)$ are one function evaluated at two points.
+A conditional density is a function of two arguments, written $p_{\bfx \mid \bfy}(x \mid y)$.
+A time or index subscript, as in $p_t$ or $v_t$, is part of the name of a function.
+
+# Probability
+
+| symbol | meaning | introduced |
+| --- | --- | --- |
+| $(\Omega, \scrF, \rmP)$ | the probability space of the model | [](chap:processes) |
+| $\bbX$, $\scrX$ | a space and its σ-algebra | [](chap:processes) |
+| $x \in \bbX$ | a point | [](chap:processes) |
+| $\bfx : \Omega \to \bbX$ | an uncertain quantity: an $\scrF / \scrX$-measurable map | [](chap:processes) |
+| $\mu_{\bfx}(\rmd x)$ | the law of $\bfx$, with placeholder $\rmd x$ | [](chap:processes) |
+| $\rmd x$ | Lebesgue measure | [](chap:processes) |
+| $p_{\bfx}$ | a density of $\bfx$: $\mu_{\bfx}(\rmd x) = p_{\bfx}(x) \, \rmd x$ | [](chap:processes) |
+| $\mu_{\bfx \mid \bfy}(\rmd x \mid y)$ | a regular conditional distribution of $\bfx$ given $\bfy$ | [](chap:processes) |
+| $p_{\bfx \mid \bfy}(x \mid y)$ | a version of the conditional density of $\bfx$ given $\bfy$ | [](chap:processes) |
+| $\EE$, $\Cov$, $\Var$ | expectation, covariance, variance | [](chap:processes) |
+| $f \push \mu$ | the image of the measure $\mu$ under the map $f$ | [](chap:processes) |
+| $\KL(\mu \mid \nu)$ | relative entropy of $\mu$ with respect to $\nu$ | [](chap:processes) |
+| $\FD(\mu \mid \nu)$ | relative Fisher information, or Fisher divergence | [](chap:langevin) |
+| $\Prob(\bbR^d)$, $\Prob_2(\bbR^d)$ | probabilities, and those with finite second moment | [](chap:optimal-transport) |
+| $\calN(m, \Sigma)$ | the Gaussian law with mean $m$ and covariance $\Sigma$ | [](chap:processes) |
+| $\varphi(x; m, \Sigma)$ | its density at $x$ | [](chap:processes) |
+| $\mu_\star$, $p_\star$ | the law of the data and its density, when it has one | [](chap:processes) |
+| $\mu_\theta$, $p_\theta$ | the members of a statistical model | [](chap:processes) |
+
+# Processes
+
+| symbol | meaning | introduced |
+| --- | --- | --- |
+| $\bfx = (\bfx_t)_{t \in [0, T]}$ | a process; with continuous paths, an uncertain quantity in path space | [](chap:processes) |
+| $\Path([0, T]; \bbR^d)$ | the space of continuous paths | [](chap:processes) |
+| $\mu_t$, $p_t$ | the law of $\bfx_t$ and its density, declared in each chapter | [](chap:processes) |
+| $P_{s, t}(x, \rmd y)$ | the transition kernel of a Markov process from time $s$ to time $t$ | [](chap:processes) |
+| $L_t$, $L_t^\ast$ | the generator and its formal adjoint, the Fokker–Planck operator | [](chap:processes), [](chap:diffusions) |
+| $\bfw$ | a Brownian motion | [](chap:diffusions) |
+| $b_t(x)$, $\sigma_t(x)$, $a_t = \sigma_t \sigma_t^\T$ | drift, diffusion coefficient, diffusion matrix | [](chap:diffusions) |
+| $\scrF_t$ | a filtration | [](chap:diffusions) |
+| $h(t, x)$ | a space-time harmonic function; the weight of an h-transform | [](chap:conditioning) |
+| $\rmP^{x y}$, $\rmR^{x y}$ | the bridge of a path law, the Brownian bridge, from $x$ to $y$ | [](chap:conditioning), [](chap:schrodinger-bridges) |
+| $\bar\bfx_s = \bfx_{T - s}$ | the time reversal | [](chap:time-reversal) |
+
+# Fields, flows and transport
+
+| symbol | meaning | introduced |
+| --- | --- | --- |
+| $v_t(x)$ | a velocity field | [](chap:continuity-equation) |
+| $\Phi_{s, t}$ | the flow of a velocity field from time $s$ to time $t$ | [](chap:continuity-equation) |
+| $\divg$, $\nabla$, $\Delta$, $\nabla^2$, $D$ | divergence, gradient, Laplacian, Hessian, Jacobian | [](chap:continuity-equation) |
+| $\nabla \log p$ | the score of a density $p$ | [](chap:continuity-equation) |
+| $\Cpl(\mu, \nu)$ | the couplings of $\mu$ and $\nu$ | [](chap:optimal-transport) |
+| $\Wass_2(\mu, \nu)$ | the 2-Wasserstein distance | [](chap:optimal-transport) |
+| $T = \nabla \phi$ | an optimal transport map, the gradient of a convex function | [](chap:optimal-transport) |
+| $U$, $\pi$ | a potential and its Gibbs law $\pi \propto e^{-U}$ | [](chap:langevin) |
+| $\epsilon$ | a temperature, or the variance of a reference Brownian motion | [](chap:schrodinger-bridges), [](chap:energy-matching) |
+| $I_t(x, y)$ | an interpolation map | [](chap:flow-matching) |
+| $E_\theta$, $Z(\theta)$ | an energy and its normalising constant | [](chap:energy-based-models) |
+| $V$, $F_\epsilon$ | a time-independent potential and its free energy | [](chap:energy-matching) |
+
+# Diffusion models
+
+| symbol | meaning | introduced |
+| --- | --- | --- |
+| $\alpha_t$, $\beta_t$ | a noise schedule: $\bfx_t = \alpha_t \bfx_0 + \beta_t \bfz$ | [](chap:diffusion-models) |
+| $\kappa_t = \beta_t / \alpha_t$ | the noise-to-signal ratio | [](chap:diffusion-models) |
+| $f(t)$, $g(t)$ | the drift coefficient and noise level of the forward equation of a schedule | [](chap:diffusion-models) |
+| $s_t(x)$ | a model of the score | [](chap:score-matching) |
+| $\hat x_0$, $\hat z$ | posterior means of the clean point and the noise | [](chap:diffusion-models) |
+| $\rho_t(c, x)$ | the probability of a label given a noised point | [](chap:diffusion-models) |
+
+# Linear algebra and macros
+
+| symbol | meaning | introduced |
+| --- | --- | --- |
+| $A^\T$, $A^\inv$ | transpose, inverse | [](chap:processes) |
+| $(v, u)$ | for vectors $v$ and $u$, the column vector with $v$ stacked above $u$ | [](chap:processes) |
+| $A \succeq 0$ | positive semidefinite | [](chap:score-matching) |
+| $\tr$, $I$ | trace, identity matrix | [](chap:processes) |
+| $\ind_A$ | the indicator of a set | [](chap:processes) |
+| $\defeq$ | equal by definition | [](chap:processes) |
+
+# Conventions
+
+Time runs from data to noise.
+In every chapter that has a law of data and a reference law, the data law sits at $t = 0$ and the reference law at the final time $T$, or at $t = 1$ for interpolants; generation runs time backwards.
+Much of the literature on flow matching uses the opposite convention, with noise at $0$ and data at $1$; translating replaces $t$ by $1 - t$ and changes the sign of every velocity, and [](chap:dictionary) records the correspondence.
+
+Numbering is hierarchical: Theorem $c.s.n$ is the $n$-th numbered item of section $s$ of chapter $c$, and equations share the counter of statements.

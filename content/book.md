@@ -1,6 +1,6 @@
 ---
 title: Stochastic Modeling
-subtitle: Brownian motion, diffusions and the transport of probability, from Itô calculus to diffusion models, flow matching and energy matching
+subtitle: Diffusions, transport and energies, from Itô calculus to diffusion models, flow matching and energy matching
 parts:
     - title: Processes
       chapters: [processes, diffusions, change-of-measure, conditioning]
@@ -63,11 +63,11 @@ Part III assembles diffusion models.
 
 Part IV treats flows.
 [](chap:flow-matching) shows that interpolating samples defines a velocity field whose flow transports one law to the other, and that a regression learns it.
-[](chap:couplings) studies the effect of the coupling of the endpoints: rectification, optimal-transport couplings, stochastic interpolants and bridge matching.
+[](chap:couplings) studies the effect of the coupling of the endpoints: rectification, optimal and minibatch couplings, and bridge matching with its relation to the Schrödinger bridge.
 
 Part V treats energies.
 [](chap:energy-based-models) develops maximum likelihood, contrastive divergence, score matching and noise-contrastive estimation for unnormalised densities.
-[](chap:energy-matching) asks when a velocity field is the gradient of a potential, derives action matching, and analyses a time-independent potential that both transports and, near the data, is a Gibbs energy.
+[](chap:energy-matching) asks when a transport field is a gradient, what a regression onto time-independent fields produces, and why a potential that both transports and, near the data, is a Gibbs energy needs a temperature; this is the mathematics behind energy matching.
 
 [](chap:notation) lists the notation and [](chap:dictionary) is a dictionary between the vocabulary of generative modeling and that of probability, analysis and optimisation.
 

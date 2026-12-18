@@ -1,5 +1,233 @@
 ---
-title: Couplings
+title: Couplings and straight flows
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import CouplingPlot from './CouplingPlot.svelte';
+	import * as straight from './statements/cp-straight.md';
+	import * as rectify from './statements/cp-rectify.md';
+	import * as fixed from './statements/cp-fixed.md';
+	import * as otStraight from './statements/cp-ot-straight.md';
+	import * as oneDim from './statements/cp-one-dim.md';
+	import * as rotation from './statements/cp-rotation.md';
+	import * as minibatch from './statements/cp-minibatch.md';
+	import * as projection from './statements/cp-projection.md';
+	import * as sbFixed from './statements/cp-sb.md';
+</script>
+
+Flow matching, as [](chap:flow-matching) set it up, leaves the coupling of data and reference free.
+The independent coupling is the easiest to sample, but the example [%full](statement:fm-gaussian) showed that it produces curved trajectories even between two Gaussians.
+Curvature costs twice: a curved flow needs many steps of a numerical integrator, and the Lipschitz constant of its field enters the error bound [%full](statement:fm-w2) exponentially.
+This chapter asks which couplings produce straight flows, and how to find them.
+
+There are three answers.
+Rectification replaces a coupling by the one that its own flow defines, and never increases any convex transport cost.
+The optimal coupling of [](chap:optimal-transport) gives straight flows outright, because the segments of a displacement interpolation do not cross, and it can be approximated by solving small transport problems within the batches of a training loop.
+And with noise added to the interpolation, the same regression recovers the Schrödinger bridge of [](chap:schrodinger-bridges) as a fixed point.
+The chapter uses [](chap:conditioning), [](chap:continuity-equation), [](chap:optimal-transport), [](chap:schrodinger-bridges) and [](chap:flow-matching).
+Throughout, the interpolant is the linear one, $\bfx_t = (1 - t) \bfx_0 + t \bfx_1$, with conditional velocity $\bfx_1 - \bfx_0$.
+
+# Straight flows and rectification
+
+<Statement {...straight} />
+
+For a straight flow the Euler scheme is exact with any number of steps, a single step included, so generation costs one evaluation of the field.
+The measure of straightness used by Liu, Gong and Liu [](cite:liu2023) is the mean-square deviation of the velocity along a trajectory from the displacement it achieves, $\int_0^1 \EE \abs{\Phi_{0, 1}(\bfy) - \bfy - v_t(\Phi_{0, t}(\bfy))}^2 \, \rmd t$ with $\bfy \sim \mu_0$, which vanishes exactly for straight flows.
+
+The flow of the marginal velocity defines a new coupling, which pairs each data point with the endpoint of its trajectory.
+
+<Statement {...rectify} />
+
+<Proof>
+
+By [%full](statement:fm-generation), $\Phi_{0, 1} \push \mu_0 = \mu_1$, so $\pi^{\mathrm{R}}$ is a coupling.
+Let $\bfy \sim \mu_0$ and $\bfy_t \defeq \Phi_{0, t}(\bfy)$, so that $\bfy_t \sim \mu_t$ and $\bfy_1 - \bfy_0 = \int_0^1 v_t(\bfy_t) \, \rmd t$.
+By Jensen's inequality for the probability $\rmd t$ on $[0, 1]$ and then by Fubini–Tonelli,
+
+$$
+	\EE c(\bfy_1 - \bfy_0) \le \int_0^1 \EE c\big( v_t(\bfy_t) \big) \, \rmd t = \int_0^1 \EE c\big( v_t(\bfx_t) \big) \, \rmd t,
+$$
+
+where the equality holds because $\bfy_t$ and $\bfx_t$ have the same law $\mu_t$.
+By Jensen's inequality for conditional expectations,
+
+$$
+	c\big( v_t(\bfx_t) \big) = c\big( \EE[\bfx_1 - \bfx_0 \mid \bfx_t] \big) \le \EE[c(\bfx_1 - \bfx_0) \mid \bfx_t],
+$$
+
+and taking expectations and integrating over $t$ gives the bound.
+A convex function is bounded below by an affine one, and $\bfx_1 - \bfx_0$ and $v_t(\bfy_t)$ are integrable, so every expectation here is well defined.
+
+</Proof>
+
+The rectified coupling is at least as good as the original for every convex cost at once, which no optimal transport problem for a single cost could promise.
+Its own linear interpolant has new marginals, different from the $\mu_t$ of the original, and a new marginal velocity; rectifying again, which Liu, Gong and Liu call *reflow*, gives a sequence of couplings with nonincreasing costs.
+The fixed points are characterised by the absence of crossings.
+
+<Statement {...fixed} />
+
+<Proof>
+
+Suppose the condition holds.
+By Fubini–Tonelli, almost surely $\bfx_1 - \bfx_0 = v_t(\bfx_t)$ for almost every $t$, so $\bfx_t = \bfx_0 + \int_0^t v_s(\bfx_s) \, \rmd s$ for every $t$, and the segment is the trajectory of $v$ from $\bfx_0$; by uniqueness of trajectories, $\bfx_1 = \Phi_{0, 1}(\bfx_0)$, and $\pi^{\mathrm{R}} = \pi$.
+Conversely, if $\pi^{\mathrm{R}} = \pi$, the two sides of [%full](statement:cp-rectify) agree for $c = \abs{\cdot}^2$, so equality holds in the conditional Jensen inequality for almost every $t$: $\EE[\abs{\bfx_1 - \bfx_0}^2 \mid \bfx_t] = \abs{\EE[\bfx_1 - \bfx_0 \mid \bfx_t]}^2$, which says that the conditional variance of $\bfx_1 - \bfx_0$ given $\bfx_t$ is zero.
+
+</Proof>
+
+The condition says that the position at time $t$ on the segment determines the velocity, so that two segments that meet at the same time have the same direction.
+That is what it means, for flows, that paths do not cross.
+
+# Optimal couplings
+
+[%full](statement:ot-displacement) proved that the segments of an optimal coupling do not cross.
+So optimal couplings are fixed points.
+
+<Statement {...otStraight} />
+
+<Proof>
+
+By [%full](statement:ot-brenier), $\bfx_1 = T(\bfx_0)$ almost surely.
+For $t < 1$, the map $T_t = (1 - t) \id + t T$ is injective by [%full](statement:ot-displacement), so $\bfx_t = T_t(\bfx_0)$ determines $\bfx_0$, and
+
+$$
+	\EE[\bfx_1 - \bfx_0 \mid \bfx_t] = (T - \id)\big( T_t^\inv(\bfx_t) \big) = \bfx_1 - \bfx_0.
+$$
+
+So the marginal velocity is the field of [%full](statement:ot-displacement), and the condition of [%full](statement:cp-fixed) holds.
+
+</Proof>
+
+On the line the converse also holds, and one rectification suffices.
+
+<Statement {...oneDim} />
+
+<Proof>
+
+By [%full](statement:ce-flow), $\Phi_{0, 1}$ is a homeomorphism of $\bbR$, hence strictly monotone, and it is increasing because $t \mapsto \Phi_{0, t}$ is a continuous family of homeomorphisms starting at the identity.
+An increasing map that pushes $\mu_0$ forward to $\mu_1$ satisfies $F_{\mu_1}(\Phi_{0, 1}(x)) = F_{\mu_0}(x)$ at every point of continuity, so it agrees $\mu_0$-almost everywhere with the map $F_{\mu_1}^\inv \circ F_{\mu_0}$ of [%full](statement:ot-one-dim).
+
+</Proof>
+
+In higher dimensions a fixed point of rectification need not be optimal, because straightness is a local condition and optimality a global one.
+
+<Statement {...rotation} />
+
+<Proof>
+
+The segment from $x$ to $R x$ is $t \mapsto A_t x$ with $A_t \defeq (1 - t) I + t R$, whose eigenvalues $(1 - t) + t e^{\pm i \theta}$ do not vanish for $\theta < \pi$.
+So $\bfx_t = A_t \bfx_0$ determines $\bfx_0$, the marginal velocity is the linear field $v_t(x) = (R - I) A_t^\inv x$, Lipschitz uniformly in $t$, and the condition of [%full](statement:cp-fixed) holds.
+The cost is
+
+$$
+	\EE \abs{(R - I) \bfx_0}^2 = \tr\big( (R - I)^\T (R - I) \big) = 4 (1 - \cos \theta),
+$$
+
+while the identity coupling of $\mu$ with itself costs nothing.
+
+</Proof>
+
+# Couplings within a batch
+
+Optimal couplings in high dimension cannot be computed, but they can be approximated within the batches of a training loop.
+At each step a batch of $n$ data points and $n$ reference points is drawn, an optimal assignment between them is computed, or an entropic one by the Sinkhorn algorithm of [%full](statement:sb-sinkhorn), and the regression of [%full](statement:fm-cfm) is fitted on the matched pairs.
+The first question is whether this is flow matching at all, that is, whether the pairs so formed come from a coupling of $\mu_0$ and $\mu_1$.
+
+<Statement {...minibatch} />
+
+<Proof>
+
+The index $\bfi$ is uniform and independent of the batch, so $\bfx^{\bfi} \sim \mu_0$.
+For the second component, because $\sigma$ is a permutation for every batch,
+
+$$
+	\rmP(\bfy^{\sigma(\bfi)} \in A) = \EE\Big[ \frac{1}{n} \sum_i \ind_A(\bfy^{\sigma(i)}) \Big] = \EE\Big[ \frac{1}{n} \sum_j \ind_A(\bfy^j) \Big] = \mu_1(A).
+$$
+
+</Proof>
+
+So every matching rule within the batch gives a valid flow-matching problem, with a coupling that depends on the rule and on $n$.
+For $n = 1$ it is the independent coupling.
+As $n \to \infty$ the empirical laws of the batch converge to $\mu_0$ and $\mu_1$, and by the stability of optimal couplings under weak convergence of their marginals [Chapter 5](cite:villani2009) the optimal assignments converge to the optimal coupling when it is unique.
+Pooladian and coauthors [](cite:pooladian2023) and Tong and coauthors [](cite:tong2024) proposed this construction and observed straighter flows and lower training variance with moderate batch sizes.
+
+<CouplingPlot>
+
+Couplings of the book's mixture with $\calN(0, 1)$ and their linear interpolants.
+The grey segments join coupled pairs: independent pairs cross freely, pairs matched by sorting within batches of the selected size cross less, and pairs of the optimal coupling, which on the line is the monotone one and by [%full](statement:cp-one-dim) is the rectification of any coupling, do not cross at all.
+The readout compares the quadratic cost $\EE \abs{\bfx_1 - \bfx_0}^2$ of the coupling with its minimum $\Wass_2^2$.
+For the independent and optimal couplings, the coloured curves and the histogram show generation by the Euler scheme for the exact marginal velocity with the selected number of steps, integrated backwards from $\calN(0, 1)$; for the optimal coupling one step suffices.
+
+</CouplingPlot>
+
+# Bridges and the Markovian projection
+
+Noise can be added to the interpolation.
+Replace the segment between $x_0$ and $x_1$ by a Brownian bridge between them, with variance $\epsilon$: the interpolant becomes the process with path law $\rmP \defeq \int \rmR^{x y} \, \pi(\rmd x, \rmd y)$, a mixture of bridges in the sense of [%full](statement:cd-reciprocal), where $\rmR^{x y}$ is the Brownian bridge of [%full](statement:sb-static).
+Given its endpoints this process is a bridge, which by [%full](statement:cd-brownian-bridge), with time scaled to $[0, 1]$ and variance $\epsilon$, solves
+
+$$
+	\rmd \bfx_t = \frac{\bfx_1 - \bfx_t}{1 - t} \, \rmd t + \sqrt{\epsilon} \, \rmd \bfw_t
+$$
+
+for a Brownian motion $\bfw$ independent of $(\bfx_0, \bfx_1)$.
+This is a stochastic differential equation, but not a Markovian one, because the drift looks at the future endpoint $\bfx_1$.
+Averaging the drift over the endpoint, as flow matching averages the velocity, gives a Markovian diffusion with the same marginals.
+
+<Statement {...projection} />
+
+<Proof>
+
+Fix $t' < 1$.
+Under $\rmP$ the process has the representation above, and since $\EE \abs{\bfx_1 - \bfx_t}^2 / (1 - t)^2$ is bounded on $[0, t']$, Itô's formula for $f \in C_c^2$ and the vanishing of the expectation of the stochastic integral give, for $t \le t'$,
+
+$$
+	\EE f(\bfx_t) - \EE f(\bfx_0) = \int_0^t \EE\Big[ \nabla f(\bfx_s) \cdot \frac{\bfx_1 - \bfx_s}{1 - s} + \frac{\epsilon}{2} \Delta f(\bfx_s) \Big] \rmd s.
+$$
+
+By the tower property, the expectation under the integral is $\int \big( \nabla f \cdot b_s + \frac{\epsilon}{2} \Delta f \big) \, \rmd \mu_s$.
+So $(\mu_t)_{t \le t'}$ solves the weak forward equation of [%full](statement:df-fokker-planck) for the Markovian equation of the statement, and by the uniqueness hypothesis it is the family of marginal laws of its solution started from $\mu_0$.
+
+</Proof>
+
+The Markovian diffusion is called the *Markovian projection* of the mixture of bridges, and the theorem is a special case of a theorem of Gyöngy [](cite:gyongy1986) on processes with the marginals of an Itô process.
+Its drift is a conditional expectation, so it is learned by the regression of $(\bfx_1 - \bfx_t) / (1 - t)$ on $(t, \bfx_t)$, as in [%full](statement:fm-cfm); this is called *bridge matching*.
+The regression is posed on $[0, 1 - \delta]$, because the variance of the target, $\epsilon d t / (1 - t)$ for its Brownian part, is not integrable up to $t = 1$.
+As $\epsilon \to 0$ the bridges become segments and bridge matching becomes flow matching with the linear interpolant.
+
+When the coupling is the entropic optimal one, the mixture of bridges is the Schrödinger bridge, which is already Markovian, and the projection changes nothing.
+
+<Statement {...sbFixed} />
+
+<Proof>
+
+Under $\rmP^\ast$ the coordinate process has two representations: with respect to the filtration $\scrG_t$ generated by $\bfx_1$ and $(\bfx_s)_{s \le t}$, its drift is $\bfbeta_t \defeq (\bfx_1 - \bfx_t) / (1 - t)$; with respect to its own filtration $\scrF_t$, its drift is $\epsilon \nabla \log h(t, \bfx_t)$, by [%full](statement:sb-markov).
+For $s < t < 1$, conditioning the $\scrG$-martingale $\bfx_t - \bfx_s - \int_s^t \bfbeta_r \, \rmd r$ on $\scrF_s$ and using Fubini–Tonelli shows that $\bfx_t - \int_0^t \EE[\bfbeta_r \mid \scrF_r] \, \rmd r$ is an $\scrF$-martingale.
+Subtracting the other decomposition, $\int_0^t \big( \EE[\bfbeta_r \mid \scrF_r] - \epsilon \nabla \log h(r, \bfx_r) \big) \rmd r$ is a continuous $\scrF$-martingale of finite variation, hence zero, and the integrand vanishes for almost every $r$, almost surely.
+Finally, by the Markov property of $\rmP^\ast$, $\EE[\bfbeta_r \mid \scrF_r] = \EE[\bfbeta_r \mid \bfx_r]$, which is $b_r(\bfx_r)$.
+
+</Proof>
+
+This gives a way to compute Schrödinger bridges without solving the static problem.
+Alternate two projections: from a Markovian diffusion with marginals $\mu_0$ at time $0$, form the mixture of Brownian bridges with its endpoint coupling, the *reciprocal projection*; then take the Markovian projection of that mixture.
+The Schrödinger bridge is a fixed point of the alternation, and Shi, De Bortoli, Campbell and Doucet [](cite:shi2023) prove that the alternation, which they call *iterative Markovian fitting*, converges to it, with each Markovian projection learned by bridge matching.
+An earlier method of De Bortoli, Thornton, Heng and Doucet [](cite:debortoli2021) approximated the Schrödinger bridge by alternating time reversals of diffusions, the continuous analogue of the Sinkhorn algorithm.
+
+<History title="Rectified flow and minibatch couplings">
+
+The observation that the flow of a marginal velocity defines a better coupling than the one it was built from is due to Liu, Gong and Liu [](cite:liu2023), who also proved [%full](statement:cp-rectify) and proposed to train a model on its own rectified coupling to obtain generators that need one or a few steps.
+Optimal assignments within a batch were brought to flow matching in 2023 by two groups [](cite:pooladian2023) [](cite:tong2024); the second also considered entropic couplings and Schrödinger bridges.
+The mimicking theorem of Gyöngy [](cite:gyongy1986), proved in 1986 in the context of stochastic analysis, became a tool of mathematical finance, where it identifies local volatility, before it became one of generative modelling.
+
+</History>
+
+# Summary
+
+A flow is straight if its trajectories are segments traversed at constant speed, and then the Euler scheme is exact ([%full](statement:cp-straight)).
+Rectification replaces a coupling by the one its marginal flow defines, which costs no more for any convex cost ([%full](statement:cp-rectify)); its fixed points are the couplings whose segments do not cross ([%full](statement:cp-fixed)).
+Optimal couplings are fixed points and give straight flows ([%full](statement:cp-ot-straight)), on the line one rectification of any coupling produces the optimal one ([%full](statement:cp-one-dim)), and in higher dimensions straight need not mean optimal ([%full](statement:cp-rotation)).
+Matching within batches gives a valid coupling for any rule ([%full](statement:cp-minibatch)), approaching the optimal one as the batch grows.
+Replacing segments by Brownian bridges, the Markovian projection of a mixture of bridges is a diffusion with the same marginals, whose drift is learned by regression ([%full](statement:cp-projection)), and the Schrödinger bridge is the mixture whose projection is itself ([%full](statement:cp-sb)).
+The next part leaves interpolation behind and describes laws by energies.

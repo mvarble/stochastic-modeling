@@ -2,4 +2,301 @@
 title: Score matching
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import TweediePlot from './TweediePlot.svelte';
+	import * as regression from './statements/sm-regression.md';
+	import * as implicit from './statements/sm-implicit.md';
+	import * as gaussianSm from './statements/sm-gaussian.md';
+	import * as tweedie from './statements/sm-tweedie.md';
+	import * as dsm from './statements/sm-dsm.md';
+	import * as parametrisations from './statements/sm-parametrisations.md';
+	import * as tweedieCov from './statements/sm-tweedie-cov.md';
+	import * as mixtureExample from './statements/sm-mixture.md';
+	import * as multilevel from './statements/sm-multilevel.md';
+	import * as memorisation from './statements/sm-memorisation.md';
+</script>
+
+Generation by reversal, as [](chap:time-reversal) describes it, needs the score $\nabla \log p_t$ of the noised data laws, and the data law is known only through a sample.
+This chapter shows how to estimate a score from a sample, without ever estimating the density.
+The estimators are all of one kind: a family of vector fields is chosen, and the member that minimises an expected squared error is selected.
+The difficulty is that the obvious squared error, the distance to the unknown score, cannot be evaluated, and the chapter gives two ways of rewriting it as an expectation of something that can.
+
+The first, due to Hyvärinen, integrates by parts and works for any law with a smooth density.
+The second, due to Vincent, uses the structure of a noised law: the score of a Gaussian convolution is a conditional expectation, by Tweedie's formula, and a conditional expectation is the solution of a least-squares regression.
+The second is the one used by diffusion models, and it is the reason they are trained by regression.
+The chapter uses [](chap:processes) for the vocabulary of statistical models, losses and training, and [](chap:langevin) for the Fisher divergence.
+
+# Regression
+
+The workhorse of the chapter, and of the rest of the book, is the fact that a conditional expectation is the best predictor in mean square.
+In statistics, choosing a function $f$ to make $f(\bfx)$ close to $\bfy$ in mean square is *least-squares regression* of $\bfy$ on $\bfx$; in the machine-learning literature it is *training with the mean-squared-error loss*, and $f$ is said to *predict* $\bfy$ from $\bfx$.
+
+<Statement {...regression} />
+
+<Proof>
+
+Write $\bfm \defeq m(\bfx)$, a version of $\EE[\bfy \mid \bfx]$, which is square-integrable by Jensen's inequality for conditional expectations.
+Then
+
+$$
+	\EE \abs{f(\bfx) - \bfy}^2 = \EE \abs{f(\bfx) - \bfm}^2 + 2 \EE\big[ (f(\bfx) - \bfm) \cdot (\bfm - \bfy) \big] + \EE \abs{\bfm - \bfy}^2,
+$$
+
+and the middle term vanishes: since $f(\bfx) - \bfm$ is square-integrable and $\sigma(\bfx)$-measurable, conditioning on $\bfx$ gives
+
+$$
+	\EE\big[ (f(\bfx) - \bfm) \cdot (\bfm - \bfy) \mid \bfx \big] = (f(\bfx) - \bfm) \cdot \big( \bfm - \EE[\bfy \mid \bfx] \big) = 0.
+$$
+
+The first term is zero exactly when $f = m$ almost everywhere for the law of $\bfx$.
+
+</Proof>
+
+The lemma has two uses.
+It identifies the minimiser of a regression loss as a conditional expectation, so a loss that can be computed may have an uncomputable minimiser of a known form.
+And it says that the excess loss of any $f$ over the minimum is the mean-square distance from $f$ to that minimiser, so minimising the computable loss is the same as minimising the distance to the unknown target.
+Both are used repeatedly: here for the score, in [](chap:diffusion-models) for the denoiser, and in [](chap:flow-matching) for a velocity field.
+
+A statistical model of a vector field is a family $(s_\theta)_{\theta \in \Theta}$ of vector fields on $\bbR^d$; in practice $\Theta$ is a Euclidean space of parameters and $\theta \mapsto s_\theta(x)$ is a neural network, but nothing in this chapter depends on the form of the family.
+Minimising over $\theta$ rather than over all measurable functions gives the best approximation within the family, and the lemma says that the best approximation is measured in $L^2$ of the law of $\bfx$.
+
+# Score matching by integration by parts
+
+Let $\bfx$ have a positive $C^1$ density $p$, and let $s$ be a candidate for its score.
+The natural measure of the error is
+
+$$
+	J(s) \defeq \EE \abs{s(\bfx) - \nabla \log p(\bfx)}^2,
+$$
+
+which, when $s = \nabla \log q$ for a second density $q$, is the Fisher divergence of [%full](statement:lv-fisher) between the two laws.
+It cannot be computed from a sample, because it contains the unknown score.
+Expanding the square, the term quadratic in $\nabla \log p$ does not depend on $s$, and the cross term can be integrated by parts.
+
+<Statement {...implicit} />
+
+<Proof>
+
+Expanding the square,
+
+$$
+	J(s) = \EE \abs{s(\bfx)}^2 - 2 \int s \cdot \nabla p \, \rmd x + \EE \abs{\nabla \log p(\bfx)}^2,
+$$
+
+where $\EE[s(\bfx) \cdot \nabla \log p(\bfx)] = \int s \cdot \nabla p \, \rmd x$ because $p \nabla \log p = \nabla p$; the three terms are finite by the hypotheses and the Cauchy–Schwarz inequality.
+The vector field $p s$ is $C^1$ and $\divg(p s) = \nabla p \cdot s + p \divg s$, which is integrable.
+The divergence theorem on the ball $B_R$ gives
+
+$$
+	\int_{B_R} \big( \nabla p \cdot s + p \divg s \big) \, \rmd x = \int_{\partial B_R} p \, s \cdot n \, \rmd S,
+$$
+
+and along a sequence $R_k \to \infty$ on which the boundary integral tends to zero, dominated convergence gives $\int s \cdot \nabla p \, \rmd x = -\int p \divg s \, \rmd x$.
+
+</Proof>
+
+The loss $\EE\big[ \abs{s(\bfx)}^2 + 2 \divg s(\bfx) \big]$ involves the model and the sample only, so its sample average can be minimised; the resulting estimator is *score matching*.
+It never needs $p$, and in particular it never needs the normalising constant of $p$, because the score of a density does not depend on it.
+This is why the method was invented: for a model of the form $p_\theta \propto e^{-E_\theta}$, whose normalising constant is intractable, the score $-\nabla E_\theta$ is explicit, and $\theta$ can be estimated by score matching.
+[](chap:energy-based-models) returns to this use.
+
+The cost is the divergence term, which requires the $d$ diagonal entries of the Jacobian of $s$.
+For a neural network in high dimension each costs a pass of automatic differentiation; Hutchinson's estimator, [%full](statement:ce-hutchinson), replaces the trace by the unbiased estimate $\bfe^\T D s(x) \bfe$, which costs one.
+
+<Statement {...gaussianSm} />
+
+<Proof>
+
+With $\Lambda$ symmetric, $\divg s(x) = -\tr \Lambda$, and the empirical loss is
+
+$$
+	\frac{1}{n} \sum_{i = 1}^n \abs{\Lambda (x_i - m)}^2 - 2 \tr \Lambda.
+$$
+
+For fixed $\Lambda$ positive definite it is a strictly convex quadratic in $m$, minimised at the sample mean $\bar x$.
+At $m = \bar x$ it equals $\tr(\Lambda^2 S) - 2 \tr \Lambda$, whose derivative in the direction of a symmetric $H$ is $\tr\big( H (\Lambda S + S \Lambda - 2 I) \big)$.
+It vanishes for all $H$ exactly when $\Lambda S + S \Lambda = 2 I$, a Lyapunov equation whose unique solution, $S$ being positive definite, is $\Lambda = S^\inv$; the loss is convex in $\Lambda$, so this is the minimum.
+
+</Proof>
+
+For Gaussians, score matching and maximum likelihood give the same estimator.
+In general they do not, and score matching is not efficient in the statistical sense; its virtue is that it can be computed when the likelihood cannot.
+
+# Denoising score matching
+
+The laws whose scores a diffusion model needs are not arbitrary: each is the law of a scaled data point plus independent Gaussian noise.
+Throughout this section and the next, $\bfx_0$ has an arbitrary law $\mu_0$ on $\bbR^d$, $\bfz \sim \calN(0, I)$ is independent of $\bfx_0$, $\alpha > 0$ and $\beta > 0$, and
+
+$$
+	\bfx \defeq \alpha \bfx_0 + \beta \bfz.
+$$
+
+The law of $\bfx$ has the density $p(x) = \int \varphi(x; \alpha y, \beta^2 I) \, \mu_0(\rmd y)$, which is $C^\infty$ and positive whatever $\mu_0$ is, as in [%full](statement:df-smoothing).
+For the Ornstein–Uhlenbeck process at time $t$, $\alpha = e^{-\theta t}$ and $\beta^2 = 1 - \alpha^2$; [](chap:diffusion-models) uses other pairs.
+
+The score of $p$ has a probabilistic meaning: it is a posterior expectation of the noise.
+
+<Statement {...tweedie} />
+
+<Proof>
+
+The Gaussian density and its derivatives in $x$ are bounded uniformly in $y$, so $p$ may be differentiated under the integral, and
+
+$$
+	\nabla p(x) = \int -\frac{x - \alpha y}{\beta^2} \, \varphi(x; \alpha y, \beta^2 I) \, \mu_0(\rmd y).
+$$
+
+Dividing by $p(x)$ gives $\nabla \log p(x) = -\int \frac{x - \alpha y}{\beta^2} \, \mu_{\bfx_0 \mid \bfx}(\rmd y \mid x)$, where
+
+$$
+	\mu_{\bfx_0 \mid \bfx}(\rmd y \mid x) \defeq \frac{\varphi(x; \alpha y, \beta^2 I) \, \mu_0(\rmd y)}{p(x)}
+$$
+
+is a version of the conditional law of $\bfx_0$ given $\bfx$, by Bayes' formula.
+Since $\bfz = (\bfx - \alpha \bfx_0) / \beta$, the integral is $-\EE[\bfz \mid \bfx = x] / \beta$, and solving for $\EE[\bfx_0 \mid \bfx = x]$ gives the second form.
+
+</Proof>
+
+In the second form,
+
+$$
+	\EE[\bfx_0 \mid \bfx = x] = \frac{x + \beta^2 \nabla \log p(x)}{\alpha}, @tag(sm-tweedie)
+$$
+
+the formula says that the best estimate of the clean point from the noisy one is the noisy point, rescaled, after a step of size $\beta^2$ up the score.
+A function that estimates $\bfx_0$ from $\bfx$ is called a *denoiser*, and the posterior mean is the denoiser that is optimal in mean square.
+So a score and an optimal denoiser are the same object in two coordinates.
+
+Since the score is a conditional expectation, [%full](statement:sm-regression) turns its estimation into a regression.
+
+<Statement {...dsm} />
+
+<Proof>
+
+By [%full](statement:sm-tweedie), $\nabla \log p(\bfx) = \EE[-\bfz / \beta \mid \bfx]$ almost surely.
+Apply [%full](statement:sm-regression) with $\bfy = -\bfz / \beta$; the constant is $\EE \abs{\bfy - \EE[\bfy \mid \bfx]}^2 = \EE \abs{\bfy}^2 - \EE \abs{\EE[\bfy \mid \bfx]}^2$.
+
+</Proof>
+
+The loss $\EE \abs{s(\bfx) + \bfz / \beta}^2$ is an expectation over the pair $(\bfx_0, \bfz)$, so its sample average is computed by drawing data points, drawing Gaussian noise, and comparing the model at the noised point with the rescaled noise; this is *denoising score matching*.
+No derivative of the model appears, and no density.
+The price is variance: the regression target $-\bfz / \beta$ has variance $d / \beta^2$, while the quantity it estimates, the score, may be much smaller, so for small $\beta$ the loss is a small signal in a large noise.
+
+The same regression can be written for three targets, which are the three parametrisations in use.
+
+<Statement {...parametrisations} />
+
+<Proof>
+
+Directly, $\hat\bfz - \bfz = -\beta (s(\bfx) + \bfz / \beta)$, and since $\bfx - \alpha \bfx_0 = \beta \bfz$,
+
+$$
+	\hat\bfx_0 - \bfx_0 = \frac{\bfx + \beta^2 s(\bfx) - \alpha \bfx_0}{\alpha} = \frac{\beta^2}{\alpha} \Big( s(\bfx) + \frac{\bfz}{\beta} \Big).
+$$
+
+
+</Proof>
+
+The three losses have the same minimiser and differ by a weight that depends on the noise level only.
+The weight does not matter for one noise level, but it decides how errors at different noise levels are traded off when one model is fitted to all of them, which is the subject of the last section.
+
+The posterior mean is the first moment of the posterior law; the second derivative of $\log p$ gives the second.
+
+<Statement {...tweedieCov} />
+
+<Proof>
+
+Differentiate $\nabla \log p(x) = \int -\frac{x - \alpha y}{\beta^2} \, \mu_{\bfx_0 \mid \bfx}(\rmd y \mid x)$ once more, differentiating the posterior weight $\varphi(x; \alpha y, \beta^2 I) / p(x)$ as well, which is again allowed under the integral.
+The derivative of that weight is the weight times $-\frac{x - \alpha y}{\beta^2} - \nabla \log p(x)$, and collecting terms gives
+
+$$
+	\nabla^2 \log p(x) = -\frac{1}{\beta^2} I + \frac{\alpha^2}{\beta^4} \Cov(\bfx_0 \mid \bfx = x),
+$$
+
+which rearranges to the statement.
+
+</Proof>
+
+Since a covariance is positive semidefinite, $\nabla^2 \log p \succeq -\beta^{-2} I$: a noised law is never more than $\beta^{-2}$-concave in any direction, and the Hessian of $-\log p$ is bounded above by $\beta^{-2} I$.
+This one-sided bound is what makes the reversed drift Lipschitz in the generation corollary, [%full](statement:tr-generation), once the other side is controlled.
+For the book's mixture everything is explicit.
+
+<Statement {...mixtureExample} />
+
+<Proof>
+
+The noised law is a mixture of the noised components, each Gaussian with the stated mean and variance.
+The posterior law is the mixture of the posterior laws of the components, weighted by the posterior probabilities $r_i(x)$ of the components, and the posterior mean within a Gaussian component is the usual linear regression of $\bfx_0$ on $\bfx$, $m_i + \Cov(\bfx_0, \bfx) \Var(\bfx)^\inv (x - \alpha m_i)$.
+
+</Proof>
+
+This is the exact score used in the plots of this and the neighbouring chapters.
+The plot below fits a model to the denoising loss and compares the fit with it.
+
+<TweediePlot>
+
+Denoising score matching for the book's mixture noised to level $\beta$, with $\alpha = (1 - \beta^2)^{1/2}$.
+The points are $n$ draws of the pair $(\bfx, -\bfz / \beta)$, or of $(\bfx, \bfx_0)$ when the denoiser is shown; the dashed curve is the exact score or posterior mean of [%full](statement:sm-mixture); the solid curve is the least-squares fit of a model with a linear term and the selected number of Gaussian bumps.
+The shading is the density $p$ of $\bfx$.
+The readout gives the denoising loss of the fit, the constant of [%full](statement:sm-dsm), and their difference, which is the score-matching error $J$ of the fit.
+The cloud of targets is wide and the fit is good where $p$ is large; where $p$ is small there are no points, and the fit is unconstrained.
+
+</TweediePlot>
+
+# All noise levels at once
+
+A diffusion model needs the score at every time $t \in [\delta, T]$, that is, for a whole curve $(\alpha_t, \beta_t)$ of noise levels.
+One model $s_\theta(t, x)$, written $s_{\theta, t}(x)$, is fitted to all of them at once by drawing the time at random.
+
+<Statement {...multilevel} />
+
+<Proof>
+
+Let $\bftau$ be independent of $(\bfx_0, \bfz)$ with law $\lambda(t) \, \rmd t / \int_\delta^T \lambda$, put $\bfy \defeq -\bfz / \beta_{\bftau}$, and regard the pair $(\bftau, \bfx_{\bftau})$ as the predictor.
+By Fubini–Tonelli the loss is $\int_\delta^T \lambda$ times $\EE \abs{s_{\bftau}(\bfx_{\bftau}) - \bfy}^2$, and given $\bftau = t$, $\EE[\bfy \mid \bftau = t, \bfx_{\bftau} = x] = \nabla \log p_t(x)$ by [%full](statement:sm-tweedie).
+Apply [%full](statement:sm-regression).
+
+</Proof>
+
+The weight $\lambda$ is a choice.
+With $\lambda(t) = \beta_t^2$, the summands are $\EE \abs{\beta_t s_t(\bfx_t) + \bfz}^2$, the noise-prediction loss of [%full](statement:sm-parametrisations), and the variance of the target is the same at every level; this is the weighting of the denoising diffusion models of Ho, Jain and Abbeel [](cite:ho2020).
+[](chap:diffusion-models) shows that the weight $\lambda(t) = g(t)^2$, with $g$ the diffusion coefficient of the forward equation, makes the loss a bound on the relative entropy between the data law and the generated law.
+
+The lemma is a statement about the population loss, an expectation under the data law.
+In practice the data law is replaced by the empirical law of a sample, and the next example shows what the exact minimiser of the empirical loss is.
+
+<Statement {...memorisation} />
+
+<Proof>
+
+The empirical law is a law like any other, and [%full](statement:sm-tweedie) and [%full](statement:sm-multilevel) apply to it: the minimiser is the score of the noised empirical law, a Gaussian mixture with one component at each $\alpha_t x_i$.
+That score is smooth and, for $t \ge \delta$, Lipschitz in $x$ uniformly in $t$, by [%full](statement:sm-tweedie-cov) and the boundedness of the posterior covariance of a law supported on $n$ points, so [%full](statement:tr-generation) applies and the reversed process at time $T - \delta$ has the noised empirical law at level $\delta$.
+As $\delta \to 0$ that law tends to the empirical law.
+
+</Proof>
+
+A diffusion model that minimised its empirical loss exactly would reproduce its training set and nothing else.
+Diffusion models produce new samples because they do not minimise the empirical loss exactly: the model family, the optimisation procedure and early stopping keep the fitted score smooth, and it is this smoothness, rather than the loss, that determines which law is generated.
+The theory of this book is about the population problem, and it bounds the error of the generated law in terms of the error of the fitted score; how far a fitted score is from the population score is a statistical question that the book does not take up.
+
+<History title="Score matching and Tweedie's formula">
+
+Hyvärinen introduced score matching in 2005 [](cite:hyvarinen2005) as a way to estimate models whose normalising constant cannot be computed, with the integration by parts of [%full](statement:sm-implicit) as its key step.
+Vincent observed in 2011 [](cite:vincent2011) that training a denoising autoencoder, a network that is fed a noised data point and asked to reconstruct the clean one, is score matching for the noised data law, which is [%full](statement:sm-dsm) in the language of this chapter.
+The identity behind it is older.
+Robbins's 1956 paper on empirical Bayes methods [](cite:robbins1956) contains the formula for the posterior mean of a Gaussian location in terms of the marginal density, credited there to a personal communication from Maurice Tweedie, and Efron's 2011 paper [](cite:efron2011) named it *Tweedie's formula* and brought it back to the attention of statisticians.
+Song and Ermon in 2019 [](cite:song2019) fitted one model to many noise levels at once and sampled from it with Langevin dynamics, in the generative model that, with [](cite:ho2020), began the current use of diffusions in machine learning.
+
+</History>
+
+# Summary
+
+A conditional expectation minimises mean-square prediction error, and the excess error of any predictor is its mean-square distance to it ([%full](statement:sm-regression)).
+The Fisher-type error $\EE \abs{s(\bfx) - \nabla \log p(\bfx)}^2$ equals, up to a constant, the computable loss $\EE\big[ \abs{s(\bfx)}^2 + 2 \divg s(\bfx) \big]$ ([%full](statement:sm-implicit)); for Gaussian models it reproduces the sample mean and covariance ([%full](statement:sm-gaussian)).
+For a noised law, Tweedie's formula makes the score a posterior expectation, $\nabla \log p(x) = -\EE[\bfz \mid \bfx = x] / \beta$, equivalently [](eq:sm-tweedie) ([%full](statement:sm-tweedie)), and the second derivative gives the posterior covariance ([%full](statement:sm-tweedie-cov)).
+Hence the score is the solution of a regression of $-\bfz / \beta$ on $\bfx$ ([%full](statement:sm-dsm)), which can be parametrised by score, noise or clean data ([%full](statement:sm-parametrisations)) and posed for all noise levels at once with a random time ([%full](statement:sm-multilevel)).
+The exact minimiser of the empirical loss reproduces the training sample ([%full](statement:sm-memorisation)).
+The next chapter assembles the reversal theorem and the regression into diffusion models, and bounds their error.

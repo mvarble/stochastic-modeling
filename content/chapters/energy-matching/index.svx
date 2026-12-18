@@ -2,4 +2,181 @@
 title: Energy matching
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import EnergyMatchingPlot from './EnergyMatchingPlot.svelte';
+	import * as otGradient from './statements/em-ot-gradient.md';
+	import * as autonomous from './statements/em-autonomous.md';
+	import * as collapse from './statements/em-collapse.md';
+	import * as stationary from './statements/em-stationary.md';
+	import * as laplace from './statements/em-laplace.md';
+</script>
+
+The last two parts produced two kinds of generative model.
+A flow, [](chap:flow-matching), transports a reference law to the data law along a time-dependent vector field, and is learned by regression; it is cheap to train, but its field depends on time, and it describes the data law only implicitly, as the end of a transport.
+An energy, [](chap:energy-based-models), describes the data law directly by a scalar function, which can be evaluated, added to other energies and used to compare points; but it is expensive to train, and sampling from it by Langevin dynamics is slow when the law has several modes.
+
+This chapter asks whether one scalar function can play both roles: whether there is a potential $V$ whose gradient flow carries the reference law towards the data, and whose Gibbs law at a small temperature is the data law.
+Such a potential would be time-independent, so that one evaluation of $\nabla V$ serves at every stage of generation, and its values near the data would be an energy in the sense of the last chapter.
+The question has three parts, and the chapter takes them in turn.
+Which transport fields are gradients, and what does a regression onto time-independent gradients produce?
+What does the gradient flow of a fixed potential do in the long run, and why must noise be added?
+And how is a temperature introduced so that the Gibbs law takes over near the data?
+The answers explain the *energy matching* method of Balcerak and coauthors [](cite:balcerak2025), which is described at the end.
+The chapter uses [](chap:langevin), [](chap:optimal-transport), [](chap:flow-matching), [](chap:couplings) and [](chap:energy-based-models).
+
+# Gradients and the time average
+
+[%full](statement:ot-tangent) showed that among all fields generating a curve of laws, the one of least kinetic energy is a gradient, or a limit of gradients in $L^2(\mu_t)$.
+For the displacement interpolation of [](chap:optimal-transport) it is an honest gradient at each time.
+
+<Statement {...otGradient} />
+
+<Proof>
+
+By [%full](statement:ot-brenier), $T = \nabla \phi$ for a convex $\phi$, so $T_t = \nabla \psi_t$ with $\psi_t \defeq (1 - t) \abs{x}^2 / 2 + t \phi$, which is $(1 - t)$-strongly convex.
+Its gradient is therefore injective, as [%full](statement:ot-displacement) also showed, and its inverse on the image is the gradient of the convex conjugate, $T_t^\inv = \nabla \psi_t^\ast$.
+For $y = T_t(x)$, since $T_t(x) - x = t (T(x) - x)$ and $x = \nabla \psi_t^\ast(y)$,
+
+$$
+	v_t(y) = T(x) - x = \frac{y - \nabla \psi_t^\ast(y)}{t},
+$$
+
+which is the gradient of the stated function.
+
+</Proof>
+
+The marginal velocity of flow matching with an optimal coupling is this field, by [%full](statement:cp-ot-straight), so at each time it is the gradient of a potential.
+The potential depends on time, however, and a time-independent potential must reconcile the fields of all times.
+The natural reconciliation is the one that regression produces when the time is not given to the model.
+Write the generative direction, from reference to data, as $\bfx_0 - \bfx_1$, the negative of the conditional velocity of the linear interpolant, and regress it on the position alone.
+
+<Statement {...autonomous} />
+
+<Proof>
+
+The pair $(\bftau, \bfx_{\bftau})$ has the joint law $\rmd t \, \mu_t(\rmd x)$ on $[0, 1] \times \bbR^d$, so the law of $\bfx_{\bftau}$ is $\bar\mu$, and by Bayes' formula the conditional law of $\bftau$ given $\bfx_{\bftau} = x$ has density $p_t(x) / \bar p(x)$ on $[0, 1]$.
+By the tower property, conditioning first on $(\bftau, \bfx_{\bftau})$,
+
+$$
+	\EE[\bfx_0 - \bfx_1 \mid \bfx_{\bftau} = x] = \int_0^1 \big( -v_t(x) \big) \frac{p_t(x)}{\bar p(x)} \, \rmd t,
+$$
+
+which is $u^\ast(x)$; [%full](statement:sm-regression) identifies the minimisers and gives the decomposition of the loss.
+The excess loss is $\norm{u - u^\ast}^2_{L^2(\bar\mu)}$, and its minimum over the closed subspace $\overline{\{\nabla f : f \in C_c^\infty\}}$ is attained at the orthogonal projection of $u^\ast$, which is characterised by the orthogonality of $u^\ast - P u^\ast$ to every $\nabla f$.
+
+</Proof>
+
+The decomposition $u^\ast = P u^\ast + (u^\ast - P u^\ast)$ is a Helmholtz decomposition weighted by $\bar\mu$: a gradient plus a field whose product with $\bar p$ is divergence-free.
+In one dimension every field is a gradient, and $P u^\ast = u^\ast$.
+In general a model of the form $u = -\nabla V$ captures the gradient part and loses the rest, and the loss of the theorem measures how much is lost.
+
+The averaged field is a sensible direction in which to move a point: it is the expected direction to the data for a point found somewhere on the interpolation, at an unknown time.
+But nothing in the theorem says that its flow carries $\mu_1$ to $\mu_0$, and in general it does not.
+The continuity equation of [%full](statement:fm-marginal) holds for each $v_t$ with its own marginal $\mu_t$, and averaging over time with weights that depend on the position destroys it.
+What the time-independent field does in the long run is the subject of the next section.
+
+# The long run of a gradient flow
+
+A potential decreases along its own gradient flow, and a potential that grows at infinity confines it.
+
+<Statement {...collapse} />
+
+<Proof>
+
+Along a trajectory, $\frac{\rmd}{\rmd t} V(x_t) = -\abs{\nabla V(x_t)}^2$, so $V(x_t)$ is nonincreasing and the trajectory stays in the sublevel set $\{V \le V(x_0)\}$, which is compact by coercivity.
+Integrating, $\int_0^\infty \abs{\nabla V(x_t)}^2 \, \rmd t \le V(x_0) - \inf V < \infty$.
+The function $t \mapsto \abs{\nabla V(x_t)}^2$ is uniformly continuous, because $\nabla V$ is Lipschitz and $\abs{\dot x_t}$ is bounded on the compact sublevel set, so an integrable uniformly continuous function tends to zero, and every limit point of the trajectory is critical.
+The set of limit points of a bounded trajectory is connected; if critical points are isolated, it is a single point.
+The last assertion follows by dominated convergence, since $f(\Phi_t(x)) \to f(\Phi_\infty(x))$ for every $x$ and bounded continuous $f$.
+
+</Proof>
+
+So a deterministic gradient flow run for a long time collapses any initial law onto the critical points of the potential, typically onto its local minima, and cannot produce a law with a density.
+A time-independent field can be used for transport only if it is stopped at a finite time, and the right stopping time is not known in advance.
+The cure is noise.
+
+<Statement {...stationary} />
+
+<Proof>
+
+The generator of the equation is $\epsilon \Delta f - \nabla V \cdot \nabla f$, which is $\epsilon$ times the generator of the Langevin diffusion of [%full](statement:lv-langevin) for the potential $U \defeq V / \epsilon$, so the process is that diffusion run at speed $\epsilon$, and [%full](statement:lv-invariant) gives the invariance.
+The identity for $F_\epsilon$ is the definition of relative entropy with $\log \pi_\epsilon = -V / \epsilon - \log Z_\epsilon$.
+For the dissipation, apply [%full](statement:lv-dissipation) to the time-changed process and multiply by $\epsilon$ twice, once for the time change and once for the factor in $F_\epsilon$.
+
+</Proof>
+
+The functional $F_\epsilon$ is the *free energy* of statistical mechanics: a potential energy, which the deterministic part of the motion lowers, plus $\epsilon$ times the negative entropy, which the noise lowers by spreading mass out.
+The Fokker–Planck equation of the diffusion is the steepest descent of $F_\epsilon$ in the sense of [%full](statement:lv-gradient-flow), and its discrete-time form is the minimising-movement scheme of Jordan, Kinderlehrer and Otto [](cite:jordan1998),
+
+$$
+	\rho_{k + 1} = \argmin_\rho \Big( \frac{1}{2 h} \Wass_2(\rho, \rho_k)^2 + \int V \, \rmd \rho + \epsilon \int \rho \log \rho \, \rmd x \Big),
+$$
+
+which [](chap:langevin) discussed for $\epsilon = 1$.
+At $\epsilon = 0$ the scheme is the steepest descent of the potential energy alone, a gradient flow of $V$ lifted to laws, and it collapses as [%full](statement:em-collapse) describes; at $\epsilon > 0$ it converges to $\pi_\epsilon$, at the rate of [%full](statement:lv-exponential) when $\pi_\epsilon$ satisfies a log-Sobolev inequality.
+
+The temperature must be chosen together with the potential.
+If $V$ is fixed and $\epsilon$ is small, $\pi_\epsilon$ collapses onto the minima of $V$, by the next proposition.
+So the potential whose Gibbs law at temperature $\epsilon$ is the data law is $V = -\epsilon \log p_\star + \mathrm{const}$, and it must be learned at the temperature at which it is used.
+
+<Statement {...laplace} />
+
+<Proof>
+
+Let $m \defeq \min V$ and $\eta > 0$.
+The set $\{V < m + \eta / 4\}$ is open and contains a minimiser, so it has positive Lebesgue measure $\lambda$, and on it $e^{-(V - m) / \epsilon} \ge e^{-\eta / (4 \epsilon)}$; so the normalising constant of $e^{-(V - m) / \epsilon}$ is at least $\lambda e^{-\eta / (4 \epsilon)}$.
+On $\{V \ge m + \eta\}$, $e^{-(V - m) / \epsilon} \le e^{-\eta / (2 \epsilon)} e^{-(V - m) / (2 \epsilon)}$, and $\int e^{-(V - m) / (2 \epsilon)} \, \rmd x$ is bounded for $\epsilon \le 1$ by the integrability hypothesis.
+Dividing, $\pi_\epsilon(\{V \ge m + \eta\})$ is at most a constant times $e^{-\eta / (4 \epsilon)}$.
+
+</Proof>
+
+The picture that emerges is of two regimes.
+Far from the data, where the reference law starts, a sample should move fast and deterministically along a transport direction, and noise only slows it down.
+Near the data, a sample should explore the Gibbs law of an energy at a fixed temperature, and only noise lets it do so.
+A potential that serves both must look like a transport potential far from the data and like $-\epsilon \log p_\star$ near it.
+
+<EnergyMatchingPlot>
+
+The time-averaged field $u^\ast$ of [%full](statement:em-autonomous) for the book's mixture and $\calN(0, 1)$ under the optimal coupling, computed exactly; in one dimension it is the gradient of the potential $V^\ast \defeq -\int u^\ast$, shown on the left together with the data energy $-\epsilon \log p_\star$, each shifted to have minimum zero.
+Samples start from $\calN(0, 1)$, follow $\dot x = u^\ast(x)$ for the descent time, and then follow the Langevin equation of [%full](statement:em-stationary) for the potential $-\epsilon \log p_\star$ at temperature $\epsilon$ for the Langevin time; the histogram shows 1500 of them against the data density.
+A short descent places samples near the right modes in the right proportions, and the Langevin phase refines them; a long descent collapses them onto the two minima of $V^\ast$, which lie in the outer tails of the data, as [%full](statement:em-collapse) predicts; and Langevin dynamics alone, without descent, needs a long time to move mass between modes.
+
+</EnergyMatchingPlot>
+
+# The energy-matching method
+
+Balcerak, Amiranashvili, Terpin, Shit, Bogensperger, Kaltenbach, Koumoutsakos and Menze [](cite:balcerak2025) proposed to learn one time-independent scalar potential $V_\theta$, a neural network with values in $\bbR$, that realises both regimes, and called the method *energy matching*.
+In outline, and leaving the exact losses, weights and schedules to the paper, it combines the results of this chapter as follows.
+
+The dynamics are framed as a minimising-movement scheme of the form above, with a temperature $\epsilon(t)$ that depends on the stage of generation: zero far from the data, so that the scheme is a deterministic descent along $-\nabla V_\theta$, and positive near it, so that the scheme becomes Langevin dynamics whose stationary law $\propto e^{-V_\theta / \epsilon}$ is meant to be the data law.
+Sampling discretises the corresponding equation $\rmd \bfx = -\nabla V_\theta(\bfx) \, \rmd \tau + \sqrt{2 \epsilon(\tau)} \, \rmd \bfw$, started from the reference law.
+
+Training has two phases.
+The first is flow matching with a time-independent gradient model: the generative displacement of pairs coupled by optimal transport within batches, as in [%full](statement:cp-minibatch), is regressed on $-\nabla V_\theta$ at the interpolated point, without the time as an input.
+By [%full](statement:em-autonomous), its population minimiser over gradient fields is the gradient part of the time-averaged field $u^\ast$, and by [%full](statement:em-ot-gradient), with optimal couplings each of the fields being averaged is itself a gradient, which keeps the part that a gradient model loses small.
+The second phase adds an energy-based term near the data, a contrastive difference of the values of $V_\theta$ at data points and at samples of short Langevin chains, whose gradient is the likelihood gradient of [%full](statement:eb-gradient) for the Gibbs model $e^{-V_\theta / \epsilon}$, estimated as in [%full](statement:eb-cd).
+The first phase supplies what contrastive divergence lacks: transport between modes, in the right proportions, which the chains of the second phase need not provide.
+The second supplies what the time-independent field lacks: a stationary law with a density, so that the long run of the sampler is the data law rather than a collapse onto the minima of a transport potential.
+
+The authors report that the resulting potential generates images of a quality well beyond that of earlier energy-based models, and that, being an energy, it can be used for the tasks that energies serve: evaluating relative likelihoods, adding terms to impose constraints or to solve inverse problems, and exploring the neighbourhood of the data.
+The mathematics of this book explains why each ingredient is there; whether a single network can realise both regimes, and with which accuracy, is an empirical matter on which the paper should be consulted.
+
+<History title="Energies and flows">
+
+The idea that a gradient flow of a free energy describes the evolution of a law goes back, in the form used here, to Jordan, Kinderlehrer and Otto's 1998 paper [](cite:jordan1998) on the Fokker–Planck equation and to Otto's geometry of the Wasserstein space [](cite:otto2001).
+Generative models built on it came later.
+Action matching, by Neklyudov, Brekelmans, Severo and Makhzani [](cite:neklyudov2023), learns the potential of the least-energy gradient generator of [%full](statement:ot-tangent) for a curve of laws known only through samples, with a time-dependent potential.
+Energy matching [](cite:balcerak2025), published in 2025, removed the time dependence and joined the transport potential to an energy-based model at a positive temperature, in a single network.
+
+</History>
+
+# Summary
+
+The velocity of a displacement interpolation is a gradient at each time ([%full](statement:em-ot-gradient)).
+Regressing the generative displacement on the position alone, without the time, produces the field $u^\ast$ that averages the marginal velocities of all times with weights proportional to the marginal densities, and a gradient model captures its gradient part in a Helmholtz decomposition weighted by the time-averaged law ([%full](statement:em-autonomous)).
+The deterministic gradient flow of a coercive potential collapses every law onto critical points ([%full](statement:em-collapse)), while the Langevin equation at a positive temperature has the Gibbs law $\propto e^{-V / \epsilon}$ as its invariant law and descends the free energy ([%full](statement:em-stationary)); at fixed $V$ and small temperature the Gibbs law collapses onto the minima as well ([%full](statement:em-laplace)).
+A single time-independent potential can therefore generate only if it is a transport potential far from the data and $-\epsilon \log p_\star$ near it, with noise switched on near the data; the energy-matching method learns such a potential by flow matching with optimal couplings followed by contrastive training.
+This completes the book's account of how stochastic processes, transport and energies combine to build generative models.

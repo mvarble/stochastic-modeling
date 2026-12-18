@@ -7,6 +7,7 @@
 
 	import { goto, invalidateAll } from '$app/navigation';
 	import { Shell, configure } from '@mvarble/mesearch-ui';
+	import Logo from '$lib/components/Logo.svelte';
 	import site from '$site';
 	import { href } from '$lib/format';
 	import { base } from '$app/paths';
@@ -31,5 +32,6 @@
 	search={`${base}/search.json`}
 	navigate={goto}
 >
+	{#snippet logo()}<Logo />{/snippet}
 	{@render children()}
 </Shell>

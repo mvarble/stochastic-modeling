@@ -1,1 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="13" ry="7" transform="rotate(-30 16 16)" fill="none" stroke="#2a78d6" stroke-width="2.5"/><circle cx="16" cy="16" r="2.5" fill="#2a78d6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+	<!-- Two data modes at t = 0 (left) whose paths cross and spread into one
+	     Gaussian at the final time (right): the book's direction of time.
+	     The same mark is drawn in the site's rail by src/lib/components/Logo.svelte. -->
+	<defs>
+		<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="6.5" y1="0" x2="26.5" y2="0">
+			<stop offset="0" stop-color="#bfe0ff" />
+			<stop offset="1" stop-color="#bfe0ff" stop-opacity="0.4" />
+		</linearGradient>
+		<linearGradient id="b" gradientUnits="userSpaceOnUse" x1="6.5" y1="0" x2="26.5" y2="0">
+			<stop offset="0" stop-color="#ffd3a6" />
+			<stop offset="1" stop-color="#ffd3a6" stop-opacity="0.4" />
+		</linearGradient>
+	</defs>
+	<rect width="32" height="32" rx="7" fill="#3d3a8c" />
+	<g fill="none" stroke-width="2.3" stroke-linecap="round">
+		<g stroke="url(#a)">
+			<path d="M6.5 10C16.5 10 18.5 4 26.5 4" />
+			<path d="M6.5 10C16.5 10 18.5 13.6 26.5 13.6" />
+			<path d="M6.5 10C16.5 10 18.5 23.2 26.5 23.2" />
+		</g>
+		<g stroke="url(#b)">
+			<path d="M6.5 22C16.5 22 18.5 8.8 26.5 8.8" />
+			<path d="M6.5 22C16.5 22 18.5 18.4 26.5 18.4" />
+			<path d="M6.5 22C16.5 22 18.5 28 26.5 28" />
+		</g>
+	</g>
+	<circle cx="6.5" cy="10" r="2.5" fill="#bfe0ff" />
+	<circle cx="6.5" cy="22" r="2.5" fill="#ffd3a6" />
+</svg>

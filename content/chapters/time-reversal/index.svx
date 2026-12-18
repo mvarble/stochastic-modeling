@@ -2,4 +2,264 @@
 title: Time reversal
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import ReversalPlot from './ReversalPlot.svelte';
+	import * as reversal from './statements/tr-reversal.md';
+	import * as additive from './statements/tr-additive.md';
+	import * as generation from './statements/tr-generation.md';
+	import * as brownian from './statements/tr-brownian.md';
+	import * as ou from './statements/tr-ou.md';
+	import * as family from './statements/tr-family.md';
+</script>
+
+A diffusion that carries a complicated law at time $0$ to a simple one at time $T$ can be run backwards.
+The reversed process is again a diffusion, with the same diffusion coefficient and a drift that is computed from the forward drift and the marginal densities.
+For a diffusion with additive noise the correction to the drift is the score of [%full](statement:ce-score), multiplied by the squared noise level.
+This is the theorem on which diffusion models rest: if the data law is noised by a known diffusion until it is indistinguishable from a Gaussian, then running the reversed diffusion from that Gaussian generates data, and the only unknown it requires is the score of the noised data laws.
+
+The chapter proves the reversal theorem under hypotheses that cover every equation used in this book, works out two examples, and relates the reversed diffusion to the probability flow of [](chap:continuity-equation): both belong to a one-parameter family of processes with the same marginals.
+It uses [](chap:diffusions) and [](chap:continuity-equation).
+
+# The reversal theorem
+
+Throughout, $\bfx$ is the solution on $[0, T]$ of
+
+$$
+	\rmd \bfx_t = b_t(\bfx_t) \, \rmd t + \sigma_t(\bfx_t) \, \rmd \bfw_t,
+$$
+
+with $a_t \defeq \sigma_t \sigma_t^\T$, generator $L_t$, transition kernels $P_{s, t}$, and marginal laws $\mu_t$ with densities $p_t$ where they exist.
+Its *time reversal* is the process $\bar\bfx_s \defeq \bfx_{T - s}$, $s \in [0, T]$.
+The reversed process is Markov, because the Markov property, the conditional independence of past and future given the present, does not distinguish the two directions of time.
+What has to be computed is its generator.
+
+The computation is a duality.
+The forward generator moves test functions backwards in time and the forward equation moves densities forwards; reading the pairing $\EE[f(\bfx_r) g(\bfx_t)]$, $r < t$, from the other end exchanges their roles, and the price of the exchange is an integration by parts against $p_t$, which produces the score.
+For a matrix field $a$ and a density $p$, write $\divg(a p)$ for the vector field with components $\sum_j \partial_j (a^{i j} p)$.
+
+<Statement {...reversal} />
+
+<Proof>
+
+Fix forward times $0 < r < t \le T$ and $f \in C_c^2(\bbR^d)$, and put, for $u \in (0, T]$,
+
+$$
+	\hat b_u(x) \defeq -b_u(x) + \frac{\divg(a_u p_u)(x)}{p_u(x)}
+$$
+
+and
+
+$$
+	\hat L_u f(x) \defeq \hat b_u(x) \cdot \nabla f(x) + \frac{1}{2} \tr\big(a_u(x) \nabla^2 f(x)\big),
+$$
+
+so that the drift of the statement is $\bar b_s = \hat b_{T - s}$.
+The claim is that
+
+$$
+	\bfy \defeq f(\bfx_r) - f(\bfx_t) - \int_r^t \hat L_u f(\bfx_u) \, \rmd u
+$$
+
+satisfies $\EE[\bfy \bfg] = 0$ for every bounded $\bfg$ measurable with respect to $\sigma(\bfx_u : u \ge t)$.
+In the reversed time $s = T - u$, this says that $f(\bar\bfx_s) - f(\bar\bfx_0) - \int_0^s \bar L_{s'} f(\bar\bfx_{s'}) \, \rmd s'$, with $\bar L_s \defeq \hat L_{T - s}$, is a martingale for the filtration of $\bar\bfx$ on $[0, T)$, that is, that $\bar\bfx$ solves the martingale problem for $\bar L$; a solution of the martingale problem for a diffusion operator is a weak solution of the corresponding stochastic differential equation, on an extension of the probability space if $\sigma$ is not invertible [§5.4](cite:karatzas1991).
+Note that $\bfy$ is integrable: $f$ is bounded, and $\hat L_u f$ is continuous on $[r, t] \times \supp f$, a compact set, and zero off it.
+
+*Reduction to functions of $\bfx_t$.*
+The quantity $\bfy$ is $\scrF_t$-measurable, so $\EE[\bfy \bfg] = \EE\big[\bfy \, \EE[\bfg \mid \scrF_t]\big]$, and by the Markov property $\EE[\bfg \mid \scrF_t] = g(\bfx_t)$ for a bounded measurable $g$.
+The maps $g \mapsto \EE[f(\bfx_r) g(\bfx_t)]$, $g \mapsto \EE[f(\bfx_t) g(\bfx_t)]$ and $g \mapsto \EE \int_r^t \hat L_u f(\bfx_u) \, g(\bfx_t) \, \rmd u$ are integrals of $g$ against finite signed measures, so it suffices to prove $\EE[\bfy \, g(\bfx_t)] = 0$ for $g \in C_c^\infty$.
+
+*The duality.*
+Let $g \in C_c^\infty$ and $k_u \defeq P_{u, t} g$, which by hypothesis (iii) is $C^{1, 2}$ on $[0, t) \times \bbR^d$, bounded, continuous up to $u = t$, and solves $\partial_u k_u = -L_u k_u$.
+By the Markov property,
+
+$$
+	\phi(u) \defeq \EE[f(\bfx_u) g(\bfx_t)] = \EE[f(\bfx_u) k_u(\bfx_u)] = \int f(x) k_u(x) p_u(x) \, \rmd x, \qquad u \in [r, t].
+$$
+
+The integrand is supported in $\supp f$ and is $C^1$ in $u$ there on $[r, t)$, so $\phi$ may be differentiated under the integral.
+Using the backward equation for $k$ and the Fokker–Planck equation $\partial_u p_u = L_u^\ast p_u$ of [%full](statement:df-fokker-planck), integrated against the compactly supported $C^2$ function $f k_u$,
+
+$$
+	\begin{aligned}
+		\phi'(u)
+		&= -\int f \, (L_u k_u) \, p_u \, \rmd x + \int L_u(f k_u) \, p_u \, \rmd x \\
+		&= \int \big( k_u \, L_u f + \nabla f \cdot a_u \nabla k_u \big) \, p_u \, \rmd x,
+	\end{aligned}
+$$
+
+where the second line is the product rule $L(f k) = f L k + k L f + \nabla f \cdot a \nabla k$.
+The last term is integrated by parts; there is no boundary term because $\nabla f$ has compact support, and
+
+$$
+	\divg(p_u a_u \nabla f) = \divg(a_u p_u) \cdot \nabla f + p_u \tr(a_u \nabla^2 f).
+$$
+
+Hence
+
+$$
+	\phi'(u) = \int k_u \Big( p_u L_u f - \divg(a_u p_u) \cdot \nabla f - p_u \tr(a_u \nabla^2 f) \Big) \rmd x = -\int k_u \, (\hat L_u f) \, p_u \, \rmd x,
+$$
+
+and the last integral is $-\EE[\hat L_u f(\bfx_u) \, g(\bfx_t)]$, by the Markov property again.
+Integrating from $r$ to $t' < t$ and letting $t' \uparrow t$, which is allowed because $k$ is bounded and continuous on $[0, t] \times \bbR^d$ and $\bfx$ has continuous paths, gives $\phi(t) - \phi(r) = -\int_r^t \EE[\hat L_u f(\bfx_u) g(\bfx_t)] \, \rmd u$.
+This is $\EE[\bfy \, g(\bfx_t)] = 0$.
+
+</Proof>
+
+The hypotheses are not the sharpest.
+Haussmann and Pardoux prove the conclusion for Lipschitz coefficients under a local integrability condition on $p$ and $\sigma^\T \nabla p$, with no smoothness of $p$ beyond what that condition requires, and show that the condition is close to necessary [](cite:haussmann1986).
+The version above is chosen because its proof is a computation, and because every equation in this book satisfies it: for the linear equations of [%full](statement:df-linear) with $\Sigma(t) \Sigma(t)^\T$ invertible for $t > 0$, the transition law is Gaussian and nondegenerate, so $P_{u, t} g$ is a Gaussian convolution of $g$, and $p_t$ is a Gaussian convolution of $\mu_0$, as in [%full](statement:df-smoothing); both are smooth, and $p_t$ is positive.
+The hypothesis concerns $t > 0$ only, so the data law $\mu_0$ may be anything, with or without a density.
+
+When the noise is additive the correction term is a score.
+
+<Statement {...additive} />
+
+<Proof>
+
+With $a_t = g(t)^2 I$, $\divg(a_t p_t) = g(t)^2 \nabla p_t$, and $\nabla p_t / p_t = \nabla \log p_t$.
+
+</Proof>
+
+Written out, the reversed process solves
+
+$$
+	\rmd \bar\bfx_s = \Big( -b_{T - s}(\bar\bfx_s) + g(T - s)^2 \nabla \log p_{T - s}(\bar\bfx_s) \Big) \rmd s + g(T - s) \, \rmd \bar\bfw_s. @tag(tr-reverse-sde)
+$$
+
+The forward drift appears with its sign changed, which is what running a deterministic equation backwards would give, and the score term is the correction for the noise: a forward diffusion spreads mass out, so the reversed one must gather it in, and it does so by pushing up the gradient of the log-density.
+
+For generation, the theorem has to be read the other way: not as a statement about the reversed process, but as a recipe for producing it by solving an equation.
+That requires uniqueness for the reversed equation.
+
+<Statement {...generation} />
+
+<Proof>
+
+By [%full](statement:tr-reversal), the reversed process is a weak solution of the equation on $[0, T - \delta]$, with initial law $\mu_T$.
+A drift that is Lipschitz in $y$ uniformly in $s$ and continuous in $(s, y)$ also has linear growth on the compact time interval, so by [%full](statement:df-existence) the equation has pathwise unique strong solutions, and pathwise uniqueness implies uniqueness in law by the theorem of Yamada and Watanabe [§5.3](cite:karatzas1991).
+
+</Proof>
+
+The interval stops at $T - \delta$ because the score of the data law need not exist: the data law may be concentrated on a set of measure zero, and then $\nabla \log p_t$ blows up as $t \downarrow 0$.
+For the equations used in this book $\bfx_\delta$ is close to $\bfx_0$ when $\delta$ is small; for the Ornstein–Uhlenbeck process, $\EE \abs{\bfx_\delta - \bfx_0}^2 = (1 - \alpha_\delta)^2 \EE \abs{\bfx_0}^2 + \beta_\delta^2 d$ in the notation of [%full](statement:df-smoothing), which is of order $\delta$.
+So stopping early costs a Wasserstein error of order $\delta^{1/2}$ and nothing else.
+
+# Two examples
+
+The first example runs a Brownian motion backwards to its starting point.
+
+<Statement {...brownian} />
+
+<Proof>
+
+Here $b = 0$, $g = 1$, and $p_t(x) = \varphi(x; x_0, t I)$, whose score is $\nabla \log p_t(x) = -(x - x_0) / t$.
+The hypotheses of [%full](statement:tr-reversal) hold because the heat kernel is smooth and positive.
+Substituting $t = T - s$ in [](eq:tr-reverse-sde) gives the stated equation.
+
+</Proof>
+
+The equation is that of the Brownian bridge, [](eq:cd-bb-sde), with endpoint $x_0$.
+The two descriptions agree, as they must: the forward process conditioned on its value at $T$ is a Brownian bridge from $x_0$, by [%full](statement:cd-brownian-bridge), and a bridge read backwards is a bridge.
+The example also shows why the theorem must stop short of $s = T$: the reverse drift has a singularity there of size $1 / (T - s)$, because the law at time $0$ is a point mass.
+
+The second example is the Ornstein–Uhlenbeck process, which is the forward process of most diffusion models.
+
+<Statement {...ou} />
+
+<Proof>
+
+By [%full](statement:df-linear), $\bfx_t$ is Gaussian with mean $\alpha_t m$ and covariance $\gamma_t I$, so $\nabla \log p_t(x) = -(x - \alpha_t m) / \gamma_t$.
+The drift of [](eq:tr-reverse-sde) is $\theta y + 2 \theta \nabla \log p_{T - s}(y)$, which is the stated one.
+When $m = 0$ and $s_0 = 1$, $\gamma_t = 1$ for every $t$, and the drift is $\theta y - 2 \theta y = -\theta y$.
+
+</Proof>
+
+The stationary Ornstein–Uhlenbeck process is *reversible*: its path law is unchanged by reversal of time.
+This is the case in which a reverse equation can be written down without knowing anything, because the noised law is the reference law at every time.
+For any other data law the reverse drift is the forward one, with its sign changed, plus $2 \theta$ times the score of the noised data, and it carries all the information about the data that the generative process needs.
+
+# Reversal and the probability flow
+
+The probability flow of [%full](statement:ce-probability-flow) and the reversed diffusion are built from the same two ingredients, the drift and the score.
+They are two members of a family.
+
+<Statement {...family} />
+
+<Proof>
+
+Write $\varepsilon \defeq g(t)^2 / 2$.
+The marginals of the forward equation satisfy $\partial_t p_t = -\divg(b_t p_t) + \varepsilon \Delta p_t$, by [%full](statement:df-fokker-planck).
+The Fokker–Planck operator of the first equation of the statement, applied to $p_t$, is
+
+$$
+	-\divg(b_t p_t) - (\lambda^2 - 1) \varepsilon \divg(p_t \nabla \log p_t) + \lambda^2 \varepsilon \Delta p_t = -\divg(b_t p_t) + \varepsilon \Delta p_t,
+$$
+
+because $p_t \nabla \log p_t = \nabla p_t$.
+So $p_t$ solves it.
+For the second equation, $q_s \defeq p_{T - s}$ satisfies $\partial_s q_s = \divg(b_{T - s} q_s) - \varepsilon \Delta q_s$, and the same computation with the drift $-b_{T - s} + (1 + \lambda^2) \varepsilon \nabla \log q_s$ and the diffusion coefficient $\lambda g(T - s)$ gives $\divg(b_{T - s} q_s) - (1 + \lambda^2) \varepsilon \Delta q_s + \lambda^2 \varepsilon \Delta q_s$, which is the same.
+The last assertion is the hypothesis of uniqueness.
+
+</Proof>
+
+The value $\lambda = 1$ gives the forward equation and the reversed equation [](eq:tr-reverse-sde); the value $\lambda = 0$ gives the probability flow [](eq:ce-pf), run forwards or backwards.
+Values $\lambda > 1$ add more noise than the forward process has and correct for it with a stronger pull up the score.
+Only the marginals are shared: the path laws of different members are different, and only $\lambda = 1$ reproduces the path law of $\bfx$ read backwards.
+
+The family has an interpretation, due to Nelson [](cite:nelson1967), in terms of two drifts.
+The forward drift $b_t(x)$ is the mean forward velocity, $\lim_{h \downarrow 0} h^\inv \EE[\bfx_{t + h} - \bfx_t \mid \bfx_t = x]$, by [%full](statement:df-generator) applied to the coordinate functions, suitably localised.
+By the reversal theorem, the mean backward velocity, $\lim_{h \downarrow 0} h^\inv \EE[\bfx_t - \bfx_{t - h} \mid \bfx_t = x]$, is minus the reverse drift read in forward time, $\check b_t(x) \defeq b_t(x) - g(t)^2 \nabla \log p_t(x)$.
+For a differentiable path the two would agree.
+For a diffusion they differ by $g(t)^2 \nabla \log p_t$, and the velocity of the probability flow is their average,
+
+$$
+	v_t = \frac{1}{2} \big( b_t + \check b_t \big),
+$$
+
+which Nelson called the *current velocity*; half their difference, $\frac{1}{2} g(t)^2 \nabla \log p_t$, he called the *osmotic velocity*.
+The current velocity is the one that transports the marginals in the sense of the continuity equation.
+
+# Generating by reversal
+
+The theorems of this chapter turn sampling from $\mu_0$ into three steps.
+Choose a forward diffusion whose law at time $T$ is close to a reference law $\pi$ from which sampling is easy, whatever $\mu_0$ is; the Ornstein–Uhlenbeck process with $\pi = \calN(0, I)$ is the standard choice, by [%full](statement:lv-ou-forgets).
+Learn the score $\nabla \log p_t$ of the noised data laws for $t \in [\delta, T]$.
+Then draw $\bar\bfx_0 \sim \pi$ and solve the reversed equation [](eq:tr-reverse-sde), or any member of the family of [%full](statement:tr-family) run backwards, numerically up to time $T - \delta$.
+
+Three errors enter: the reference law $\pi$ in place of $\mu_T$, the learned score in place of the true one, and the discretisation of the equation.
+The plot below isolates the first and the third by using the exact score of the book's mixture, which is available in closed form.
+[](chap:score-matching) shows how the score is learned from samples of $\mu_0$ alone, and [](chap:diffusion-models) bounds all three errors together, using [%full](statement:cm-path-kl).
+
+<ReversalPlot>
+
+The Ornstein–Uhlenbeck process with $\theta = 1$, started from the book's mixture, and the reversed processes of [%full](statement:tr-family) solved by the Euler–Maruyama scheme with the exact score of the noised mixture.
+The shading is the density $p_t$ of the forward process, with time running from data on the left to noise on the right; the curves are reverse trajectories, started at time $T$ on the right and drawn in forward time.
+The histogram on the right shows where 800 reverse trajectories end at time $0$, against the data density.
+With $\lambda = 1$ the trajectories are those of the reversed diffusion and with $\lambda = 0$ those of the probability flow.
+Starting from the exact law $\mu_T$ removes the error of the reference law, which the readout gives as $\KL(\mu_T \mid \calN(0, 1))$; it matters only for small $T$.
+Few steps leave a visible discretisation error, which is largest for large $\lambda$, because the drift is stiffest there.
+
+</ReversalPlot>
+
+<History title="Reversing diffusions">
+
+The question of when a stationary Markov process looks the same run backwards goes back to Kolmogorov in the 1930s, who showed that a stationary diffusion is reversible exactly when its drift is, up to a correction coming from the diffusion matrix, a gradient.
+The reversal of a nonstationary diffusion was derived by Anderson in 1982 [](cite:anderson1982), in work motivated by estimation and smoothing problems in signal processing.
+Haussmann and Pardoux [](cite:haussmann1986) gave the rigorous theorem in 1986, together with a nearly necessary condition.
+Nelson's forward and backward mean velocities [](cite:nelson1967) were introduced in 1967 for a different purpose, to build a stochastic mechanics in which the Schrödinger equation describes a diffusion.
+The reversal theorem entered generative modelling in 2021, when Song and coauthors [](cite:song2021) recognised the denoising diffusion models of [](cite:sohldickstein2015) and [](cite:ho2020) as discretisations of [](eq:tr-reverse-sde) with a learned score, and introduced the probability flow alongside it.
+
+</History>
+
+# Summary
+
+The time reversal of a diffusion with smooth positive marginal densities is a diffusion with the same diffusion coefficient and the drift $-b_{T - s} + \divg(a_{T - s} p_{T - s}) / p_{T - s}$ ([%full](statement:tr-reversal)); the proof is a duality between the backward and forward equations.
+For additive noise $g(t)$ the correction is $g^2$ times the score, which gives the reverse equation [](eq:tr-reverse-sde) ([%full](statement:tr-additive)).
+When that equation has Lipschitz coefficients away from time $0$, solving it from $\mu_T$ produces the reversed process ([%full](statement:tr-generation)).
+Brownian motion from a point reverses to a Brownian bridge ([%full](statement:tr-brownian)), and the stationary Ornstein–Uhlenbeck process is reversible ([%full](statement:tr-ou)).
+The forward diffusion, the reversed diffusion and the probability flow are members of a one-parameter family of processes with common marginals ([%full](statement:tr-family)); the probability-flow velocity is the average of the forward and backward drifts.
+Generation by reversal needs one unknown, the score of the noised data laws, and the next chapter shows how to estimate it.

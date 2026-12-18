@@ -2,4 +2,239 @@
 title: Diffusion models
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import DiffusionPlot from './DiffusionPlot.svelte';
+	import * as schedule from './statements/dm-schedule.md';
+	import * as forwardSde from './statements/dm-forward-sde.md';
+	import * as vpVe from './statements/dm-vp-ve.md';
+	import * as velocity from './statements/dm-velocity.md';
+	import * as klBound from './statements/dm-kl-bound.md';
+	import * as ouBound from './statements/dm-ou-bound.md';
+	import * as ddim from './statements/dm-ddim.md';
+	import * as guidance from './statements/dm-guidance.md';
+</script>
+
+A diffusion model is the generative program of [](chap:time-reversal) with the score estimated as in [](chap:score-matching).
+This chapter assembles the two.
+It describes the forward processes in use, which are all Gaussian and are specified by a pair of functions called a noise schedule; it writes the probability-flow velocity in terms of the optimal denoiser; it proves the bound on the relative entropy between the data law and the generated law that justifies the training loss; it derives the most common deterministic sampler; and it explains conditional generation as an h-transform.
+
+The bound is the main result.
+It says that the relative entropy from the data law to the generated law is at most the relative entropy between the noised data law and the reference law at the final time, which decays exponentially in $T$, plus half the time integral of $g(t)^2$ times the mean-square error of the fitted score, which is, up to a constant, the training loss.
+The chapter uses [](chap:change-of-measure), [](chap:conditioning), [](chap:continuity-equation), [](chap:langevin), [](chap:time-reversal) and [](chap:score-matching).
+
+# Noise schedules
+
+All the forward processes in use add Gaussian noise to a scaled data point, so their law at time $t$ given the data point is Gaussian.
+The pair of coefficients of that Gaussian is the design choice.
+
+<Statement {...schedule} />
+
+The quantity $\beta_t / \alpha_t$, the *noise-to-signal ratio*, measures how noised the data is: the law of $\bfx_t / \alpha_t = \bfx_0 + (\beta_t / \alpha_t) \bfz$ depends on the schedule only through it.
+Its reciprocal square, $\alpha_t^2 / \beta_t^2$, is the *signal-to-noise ratio* of the machine-learning literature.
+Two schedules with the same range of noise-to-signal ratios differ by a change of time and a rescaling of space, and Kingma, Salimans, Poole and Ho showed that the continuous-time training loss with the weighting of the next section depends on the schedule only through the two extreme values of the ratio [](cite:kingma2021).
+
+To use [](chap:time-reversal), the family of laws must be the family of marginals of a diffusion.
+
+<Statement {...forwardSde} />
+
+<Proof>
+
+By [%full](statement:df-linear) with $A(t) = f(t) I$, $c = 0$ and $\Sigma(t) = g(t) I$, the fundamental matrix is $\Phi(t, s) = (\alpha_t / \alpha_s) I$, and the transition law from time $0$ is Gaussian with mean $\alpha_t x$ and covariance
+
+$$
+	\int_0^t \frac{\alpha_t^2}{\alpha_r^2} \, g(r)^2 \, \rmd r \, I = \alpha_t^2 \int_0^t \frac{\rmd}{\rmd r} \Big( \frac{\beta_r^2}{\alpha_r^2} \Big) \rmd r \, I = \beta_t^2 I.
+$$
+
+The middle equality is the identity $g^2 / \alpha^2 = (\beta^2 / \alpha^2)'$, which is a rearrangement of the definition of $g^2$; it also shows that $g^2 \ge 0$ because $\beta / \alpha$ is nondecreasing.
+
+</Proof>
+
+<Statement {...vpVe} />
+
+The reversed equation of [](eq:tr-reverse-sde) for a schedule reads, with $s$ the reversed time,
+
+$$
+	\rmd \bar\bfx_s = \Big( -f(T - s) \bar\bfx_s + g(T - s)^2 \nabla \log p_{T - s}(\bar\bfx_s) \Big) \rmd s + g(T - s) \, \rmd \bar\bfw_s, @tag(dm-reverse)
+$$
+
+where $p_t$ is the density of $\alpha_t \bfx_0 + \beta_t \bfz$, positive and smooth for $t > 0$ by the argument of [%full](statement:df-smoothing).
+The hypotheses of [%full](statement:tr-reversal) hold for every schedule, by the remark following that theorem, so this equation describes the reversed process whatever the data law.
+
+# The velocity and the denoiser
+
+The probability flow of [%full](statement:ce-probability-flow) for a schedule has the velocity $v_t(x) = f(t) x - \frac{1}{2} g(t)^2 \nabla \log p_t(x)$.
+Tweedie's formula, [%full](statement:sm-tweedie), rewrites it in terms of posterior expectations, and the result has a striking form.
+
+<Statement {...velocity} />
+
+<Proof>
+
+Write $\hat x_0 \defeq \EE[\bfx_0 \mid \bfx_t = x]$ and $\hat z \defeq \EE[\bfz \mid \bfx_t = x]$.
+Taking conditional expectations in $\bfx_t = \alpha_t \bfx_0 + \beta_t \bfz$ gives $x = \alpha_t \hat x_0 + \beta_t \hat z$, and Tweedie's formula gives $\nabla \log p_t(x) = -\hat z / \beta_t$.
+From the definition of $g$,
+
+$$
+	\frac{g(t)^2}{2 \beta_t^2} = \frac{\dot\beta_t}{\beta_t} - f(t),
+$$
+
+so
+
+$$
+	v_t(x) = f(t) x + \Big( \frac{\dot\beta_t}{\beta_t} - f(t) \Big) \beta_t \hat z = f(t) (x - \beta_t \hat z) + \dot\beta_t \hat z = \dot\alpha_t \hat x_0 + \dot\beta_t \hat z,
+$$
+
+using $f = \dot\alpha / \alpha$ and $x - \beta_t \hat z = \alpha_t \hat x_0$ in the last step.
+
+</Proof>
+
+The curve $t \mapsto \alpha_t x_0 + \beta_t z$ is the path along which a single data point is noised by a single draw of the noise, and $\dot\alpha_t x_0 + \dot\beta_t z$ is its velocity.
+The proposition says that the velocity field that transports the marginal laws is the conditional expectation of that velocity given the current position.
+Noised paths through a point $x$ come from many data points and many noises, and the probability flow moves $x$ with their average velocity.
+[](chap:flow-matching) takes this as the starting point of a construction that needs no diffusion at all.
+
+# Training and the error bound
+
+The training loss of a diffusion model is the multilevel denoising loss of [%full](statement:sm-multilevel),
+
+$$
+	\int_\delta^T \lambda(t) \, \EE \Big| s_t(\bfx_t) + \frac{\bfz}{\beta_t} \Big|^2 \, \rmd t, @tag(dm-loss)
+$$
+
+for a model $s$ of the score and a weight $\lambda$, estimated by drawing a data point, a time and a noise.
+Its minimiser over all measurable fields is the score.
+The model is never exact, and what matters is how its error propagates to the generated law.
+The answer comes from the relative entropy formula of [](chap:change-of-measure), applied to the reversed equation with the true score and the one with the fitted score.
+
+<Statement {...klBound} />
+
+<Proof>
+
+Let $\rmP^1$ be the path law on $[0, T - \delta]$ of the reversed process $(\bfx_{T - s})_s$, and $\rmP^2$ that of the generated process.
+By [%full](statement:tr-generation), $\rmP^1$ is the law of the solution of [](eq:dm-reverse) with initial law $\mu_T$.
+The two equations have the drifts $b^1_s(y) = -f(T - s) y + g(T - s)^2 \nabla \log p_{T - s}(y)$ and $b^2_s(y) = -f(T - s) y + g(T - s)^2 s_{T - s}(y)$, both Lipschitz in $y$ and continuous, and the common diffusion coefficient $g(T - s) I$.
+Their difference is $g(T - s) u_s(y)$ with $u_s \defeq g(T - s) (\nabla \log p_{T - s} - s_{T - s})$, which is bounded.
+By [%full](statement:cm-path-kl),
+
+$$
+	\KL(\rmP^1 \mid \rmP^2) \le \KL(\mu_T \mid \pi) + \frac{1}{2} \EE \int_0^{T - \delta} g(T - s)^2 \abs{\nabla \log p_{T - s}(\bfx_{T - s}) - s_{T - s}(\bfx_{T - s})}^2 \, \rmd s,
+$$
+
+and the substitution $t = T - s$ turns the integral into the one in the statement.
+The laws at time $T - \delta$ are images of the path laws under evaluation, so the data-processing inequality of [%full](statement:pr-kl-props) gives the bound for them.
+The last assertion is [%full](statement:sm-multilevel), or rather its proof, with $\lambda = g^2$.
+
+</Proof>
+
+Three features of the bound deserve comment.
+First, it is a bound on $\KL(\mu_\delta \mid \hat\mu)$, the relative entropy from the truth to the model, which is the direction that maximum likelihood minimises, by [%full](statement:pr-mle); so the denoising loss with the weight $g^2$ is, up to constants, a bound on a negative log-likelihood, and training with that weight is approximately maximum likelihood.
+Song, Durkan, Murray and Ermon called it the *likelihood weighting* and proved a version of this bound [](cite:song2021mle).
+Second, it requires the score error only in mean square along the forward process, which is exactly what the regression controls; there is no need for the fitted score to be accurate where the data law puts no mass.
+Third, the hypothesis that the error is bounded is a convenience of the proof of [%full](statement:cm-path-kl); Chen, Chewi, Li, Li, Salim and Zhang remove it, and add the error of the time discretisation, to obtain bounds that are polynomial in the dimension under a mean-square score error alone [](cite:chen2023).
+
+For the Ornstein–Uhlenbeck schedule the first term is controlled by [](chap:langevin).
+
+<Statement {...ouBound} />
+
+<Proof>
+
+By [%full](statement:lv-ou-forgets) with $\theta = 1$, $\KL(\mu_T \mid \calN(0, I)) \le e^{-2 (T - \delta)} \KL(\mu_\delta \mid \calN(0, I))$.
+Given $\bfx_0 = x_0$, the law of $\bfx_\delta$ is $\calN(\alpha_\delta x_0, \beta_\delta^2 I)$, and the relative entropy of that Gaussian from $\calN(0, I)$ is $\frac{1}{2}\big( \alpha_\delta^2 \abs{x_0}^2 + d (\beta_\delta^2 - 1 - \log \beta_\delta^2) \big)$.
+The chain rule of [%full](statement:pr-kl-props) applied to the joint laws of $(\bfx_0, \bfx_\delta)$ and of $(\bfx_0, \bfz)$, which have the same first marginal, gives a relative entropy equal to the average of these conditional ones, and the data-processing inequality passes it to the second marginals.
+
+</Proof>
+
+The initialisation error decays exponentially in $T$, while the score term grows at most linearly in $T$.
+The bound blows up only logarithmically as $\delta \to 0$, through $-\log \beta_\delta^2$, and the data law needs only a second moment: no density, no smoothness, no log-concavity.
+This is the sense in which a diffusion model reduces sampling from an arbitrary law to the regression of [](chap:score-matching).
+
+# Samplers
+
+The bound concerns the exact solution of the generated equation.
+In practice the equation, or the probability flow, is solved numerically with a small number of steps, each of which costs an evaluation of the model, and the choice of the scheme matters.
+The simplest is the Euler–Maruyama scheme for [](eq:dm-reverse).
+A deterministic alternative is to solve the probability flow backwards, which by [%full](statement:ce-probability-flow) has the same marginals, and for it there is a change of variables in which the equation becomes almost trivial.
+
+<Statement {...ddim} />
+
+<Proof>
+
+Write $\hat x_0$ and $\hat z$ as in the proof of [%full](statement:dm-velocity), at the point $x = \alpha_t y$.
+Then $\dot y_t = (\dot x_t - \dot\alpha_t y_t) / \alpha_t$, and with $\dot x_t = \dot\alpha_t \hat x_0 + \dot\beta_t \hat z$ and $y_t = \hat x_0 + \kappa_t \hat z$,
+
+$$
+	\dot y_t = \frac{\dot\alpha_t \hat x_0 + \dot\beta_t \hat z - \dot\alpha_t \hat x_0 - \dot\alpha_t \kappa_t \hat z}{\alpha_t} = \Big( \frac{\dot\beta_t}{\alpha_t} - \frac{\dot\alpha_t \beta_t}{\alpha_t^2} \Big) \hat z = \dot\kappa_t \, \hat z.
+$$
+
+Dividing by $\dot\kappa_t > 0$ gives the equation in the variable $\kappa$.
+If $\mu_0 = \delta_c$, then $\hat z = (x - \alpha_t c) / \beta_t$, which is $(y - c) / \kappa$, and the solutions are $y = c + (y_1 - c) \kappa / \kappa_1$, straight lines through $(0, c)$, on which the Euler scheme is exact.
+
+</Proof>
+
+The Euler step of the proposition, written in the original variables, is the update of the *denoising diffusion implicit model* of Song, Meng and Ermon [](cite:songj2021):
+
+$$
+	x' = \alpha_{t'} \hat x_0 + \beta_{t'} \hat z,
+$$
+
+with $\hat x_0$ and $\hat z$ evaluated at the current point $x$ and time $t$, and $t' < t$ the next time.
+It estimates the clean point and the noise, and recombines them at the next noise level.
+Its exactness for a point mass explains why it works with few steps: when the noise level is small compared with the spread of the data, the posterior concentrates near one data point, $\hat z$ changes slowly along the trajectory, and the Euler scheme in $\kappa$ makes a small error.
+Higher-order schemes for the same equation, with step sizes adapted to the noise-to-signal ratio, are studied systematically by Karras, Aittala, Aila and Laine [](cite:karras2022).
+
+<DiffusionPlot>
+
+Generation from the book's mixture with the Ornstein–Uhlenbeck schedule, $\alpha_t = e^{-t}$, using the exact score of the noised mixture, optionally perturbed by a bounded error $\epsilon \sin(2x)$.
+The three samplers are the Euler–Maruyama scheme for [](eq:dm-reverse), the Euler scheme for the probability flow in $t$, and the scheme of [%full](statement:dm-ddim), each with the selected number of steps on a grid of times that is uniform in $\log \kappa_t$ down to $t = 0.002$, followed by a last step to $t = 0$.
+The histogram shows where 1000 trajectories end, against the target density.
+The readout gives the two terms of the bound of [%full](statement:dm-kl-bound): the relative entropy of $\mu_T$ from $\calN(0, 1)$, and the score term, which is due to $\epsilon$.
+With a class selected, the score is guided towards one component of the mixture as in [%full](statement:dm-guidance), with weight $w$; the target shown is that component, which is the exact conditional law when $w = 1$.
+For $w > 1$ the generated law is narrower than the component, and it is not the conditional law of anything.
+
+</DiffusionPlot>
+
+# Guidance
+
+Conditional generation asks for samples from the conditional law of the data given an observed quantity, such as a class label.
+Let $\bfc$ be such a quantity, with values in a finite set, jointly distributed with $\bfx_0$, and let the noise $\bfz$ be independent of $(\bfx_0, \bfc)$.
+For each value $c$ with $\rmP(\bfc = c) > 0$, the conditional law of $\bfx_0$ given $\bfc = c$ is a data law in its own right, and the diffusion model for it needs the scores of its noised versions.
+
+<Statement {...guidance} />
+
+<Proof>
+
+The conditional law of $\bfx_t$ given $\bfc = c$ has the density $p_t(x) \rho_t(c, x) / \rmP(\bfc = c)$, by Bayes' formula, because $\rho_t(c, \cdot)$ is a version of the conditional probability of $\{\bfc = c\}$ given $\bfx_t$.
+Taking the gradient of the logarithm gives the first assertion.
+Given $\bfx_t$, the quantity $\bfc$ depends on $\bfx_t$ only through $\bfx_0$, because $\bfz$ is independent of $(\bfx_0, \bfc)$; so $\rho_t(c, x) = \EE[\rmP(\bfc = c \mid \bfx_0) \mid \bfx_t = x]$, which is the second.
+
+</Proof>
+
+The function $x \mapsto \rho_t(c, x)$ is a classifier for noised data: it gives the probability of the class from a noised point.
+Substituting the conditional score into [](eq:dm-reverse) adds to the drift the term $g(T - s)^2 \nabla_y \log \rho_{T - s}(c, y)$.
+This is the drift of the h-transform of [%full](statement:cd-h-transform) with $h(s, y) = \rho_{T - s}(c, y)$, which is how [%full](statement:cd-posterior) conditions a diffusion on an observation of its terminal value: the reversed process ends at $\bfx_0$, and $\bfc$ is an observation of $\bfx_0$.
+So the two chapters agree, as they must.
+
+Practice departs from this in two ways.
+*Classifier guidance* [](cite:dhariwal2021) fits a classifier for noised data separately and multiplies its term by a weight $w > 1$, which sharpens the samples at the cost of their diversity; *classifier-free guidance* [](cite:ho2022) fits one model $s_t(x, c)$ of the conditional score, with the unconditional score as the case of a null label, and uses $(1 + w) s_t(x, c) - w s_t(x, \varnothing)$, which by the proposition is the unconditional score plus $1 + w$ times the gradient of the log-classifier.
+For $w \ne 1$ in the first case, or $w \ne 0$ in the second, the guided field is not the score of the noised versions of any one law in general, because tilting a law by a power of the classifier does not commute with adding noise; the guided sampler is then a heuristic, and its output is in general not the law obtained by tilting the data law by a power of the classifier either.
+
+<History title="From thermodynamics to stochastic differential equations">
+
+Sohl-Dickstein, Weiss, Maheswaranathan and Ganguli proposed in 2015 [](cite:sohldickstein2015) to learn a generative model by reversing a Markov chain that gradually destroys the structure of the data, with the language of nonequilibrium thermodynamics as motivation, and fitted the reverse kernels by maximising a variational bound on the likelihood.
+Ho, Jain and Abbeel in 2020 [](cite:ho2020) simplified the parametrisation to the prediction of the noise, with the unweighted loss of [%full](statement:sm-parametrisations), and obtained images of a quality that made the method competitive.
+Independently, Song and Ermon [](cite:song2019) had used multilevel denoising score matching with annealed Langevin sampling.
+Song and coauthors [](cite:song2021) unified the two in 2021 by passing to continuous time, where both are discretisations of the reversed equation of [](eq:tr-reverse-sde), and introduced the probability flow.
+The deterministic sampler of Song, Meng and Ermon [](cite:songj2021) and the guidance methods followed within two years.
+
+</History>
+
+# Summary
+
+A noise schedule $(\alpha, \beta)$ specifies Gaussian marginals $\alpha_t \bfx_0 + \beta_t \bfz$ ([%full](statement:dm-schedule)), which are those of a linear equation with $f = \dot\alpha / \alpha$ and $g^2 = \alpha^2 (\beta^2 / \alpha^2)'$ ([%full](statement:dm-forward-sde)), the Ornstein–Uhlenbeck and Brownian schedules being the standard cases ([%full](statement:dm-vp-ve)).
+The probability-flow velocity is the posterior mean of the velocity of the noising path, $\dot\alpha_t \EE[\bfx_0 \mid \bfx_t] + \dot\beta_t \EE[\bfz \mid \bfx_t]$ ([%full](statement:dm-velocity)).
+The relative entropy from the data law to the generated law is at most that between the noised law and the reference law plus the denoising loss with weight $g^2$, up to a constant ([%full](statement:dm-kl-bound)), and for the Ornstein–Uhlenbeck schedule the first term decays like $e^{-2T}$ ([%full](statement:dm-ou-bound)).
+In the coordinates $(\kappa, x / \alpha)$ the probability flow has velocity $\EE[\bfz \mid \bfx_t]$, and its Euler scheme, exact for a point mass, is the deterministic sampler in common use ([%full](statement:dm-ddim)).
+Conditioning on a label adds the gradient of the log-probability of the label given the noised point, an h-transform of the reversed process ([%full](statement:dm-guidance)).
+The next part replaces the noising process by an arbitrary interpolation between two laws.

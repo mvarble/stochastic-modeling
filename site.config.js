@@ -43,7 +43,7 @@ export default {
 		'\\Lip': '\\operatorname{Lip}',
 		'\\law': '\\mu',
 		'\\Law': '\\operatorname{Law}',
-		'\\push': '_{\\#}',
+		'\\push': '{}_{\\#}',
 		'\\qv': '\\langle #1 \\rangle',
 	},
 };

@@ -5,6 +5,7 @@
     selected time against the standard Gaussian, and their relative entropy.
 -->
 <script>
+	import DensityField from '$lib/sim/DensityField.svelte';
 	import { DATA, pdf, noised, sample, phi } from '$lib/sim/mixture.js';
 	import { rng, normals } from '$lib/sim/random.js';
 	import { scale, ticks, polyline, fmt } from '$lib/sim/plot.js';
@@ -32,25 +33,10 @@
 		return [a, Math.sqrt(1 - a * a)];
 	};
 
-	// Shading: a grid of cells, opacity proportional to the density.
-	const NT = 72;
-	const NX = 60;
-	let cells = $derived.by(() => {
-		const out = [];
-		let max = 0;
-		for (let i = 0; i < NT; i++) {
-			const t = ((i + 0.5) / NT) * TMAX;
-			const [a, b] = ab(t);
-			const mix = noised(DATA, a, b);
-			for (let j = 0; j < NX; j++) {
-				const x = XL + ((j + 0.5) / NX) * (XH - XL);
-				const v = pdf(mix, x);
-				max = Math.max(max, v);
-				out.push({ i, j, v });
-			}
-		}
-		return out.map((c) => ({ ...c, o: Math.min(1, c.v / (0.6 * max)) }));
-	});
+	const density = (t, x) => {
+		const [a, b] = ab(t);
+		return pdf(noised(DATA, a, b), x);
+	};
 
 	let paths = $derived.by(() => {
 		const u = rng(seed);
@@ -91,17 +77,7 @@
 <div class="figure">
 	<svg viewBox="0 0 {W} {H}" role="img" aria-label="An Ornstein–Uhlenbeck process noising a mixture of three Gaussians">
 		<rect x="0" y="0" width={W} height={H} fill="var(--paper-raised)" />
-		{#each cells as c (c.i * NX + c.j)}
-			<rect
-				x={sx((c.i / NT) * TMAX)}
-				y={sy(XL + ((c.j + 1) / NX) * (XH - XL))}
-				width={(left.x1 - left.x0) / NT + 0.8}
-				height={(left.y1 - left.y0) / NX + 0.8}
-				shape-rendering="crispEdges"
-				fill="var(--series-1)"
-				fill-opacity={0.75 * c.o}
-			/>
-		{/each}
+		<DensityField {density} t0={0} t1={TMAX} x0={XL} x1={XH} box={left} />
 		{#each paths as xs, k (k)}
 			<path d={polyline(tgrid.map(sx), xs.map(sy))} fill="none" stroke="var(--ink)" stroke-width="0.8" stroke-opacity="0.7" />
 		{/each}

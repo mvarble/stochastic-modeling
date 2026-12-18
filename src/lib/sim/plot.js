@@ -7,7 +7,7 @@ export function ticks(lo, hi, target = 5) {
 	const p = 10 ** Math.floor(Math.log10(raw));
 	const s = raw / p >= 5 ? 5 * p : raw / p >= 2 ? 2 * p : p;
 	const out = [];
-	for (let t = Math.ceil(lo / s) * s; t <= hi + 1e-9; t += s) out.push(Math.round(t / s) * s);
+	for (let t = Math.ceil(lo / s) * s; t <= hi + 1e-9; t += s) out.push(Number((Math.round(t / s) * s).toPrecision(12)));
 	return out;
 }
 

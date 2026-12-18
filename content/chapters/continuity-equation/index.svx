@@ -1,5 +1,229 @@
 ---
-title: The continuity equation
+title: The continuity equation and the probability flow
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import FlowPlot from './FlowPlot.svelte';
+	import * as flow from './statements/ce-flow.md';
+	import * as weak from './statements/ce-weak.md';
+	import * as pushforward from './statements/ce-pushforward.md';
+	import * as uniqueness from './statements/ce-uniqueness.md';
+	import * as liouville from './statements/ce-liouville.md';
+	import * as hutchinson from './statements/ce-hutchinson.md';
+	import * as score from './statements/ce-score.md';
+	import * as probabilityFlow from './statements/ce-probability-flow.md';
+	import * as ouFlow from './statements/ce-ou-flow.md';
+</script>
+
+A diffusion moves a law by moving each particle randomly.
+A vector field moves a law by moving each particle deterministically, along the integral curves of the field.
+This chapter studies the second kind of motion and shows that it is general enough to include the first: the marginal laws of a diffusion are also the marginal laws of the flow of a vector field, the *probability flow*, whose velocity is the drift corrected by the gradient of the logarithm of the density.
+That gradient, the *score*, is the central object of Part III.
+
+The chapter first describes the motion of a law under a vector field by the continuity equation, and shows that, for Lipschitz fields, the curve of laws determines the image of the initial law under the flow and conversely.
+It then follows the density along a trajectory, which turns the change-of-variables formula of [%full](statement:pr-change-of-variables) into an integral of a divergence, the formula behind likelihood computations for continuous-time flows.
+Finally it rewrites the Fokker–Planck equation of [](chap:diffusions) as a continuity equation.
+The chapter uses [](chap:processes) and [](chap:diffusions), and the elementary theory of ordinary differential equations.
+
+# Flows of vector fields
+
+A time-dependent vector field is a map $v : [0, T] \times \bbR^d \to \bbR^d$, written $v_t(x)$.
+Its integral curves are the solutions of $\dot x_t = v_t(x_t)$.
+
+<Statement {...flow} />
+
+The flow maps compose, $\Phi_{s, u} = \Phi_{t, u} \circ \Phi_{s, t}$, and $\Phi_{t, s} = \Phi_{s, t}^\inv$, because solutions are unique.
+In particular the flow can be run in either direction of time: $\Phi_{T, 0}$ is the map that sends the position at time $T$ to the position at time $0$ of the same integral curve.
+If $\bfx_0$ is an uncertain quantity, then $\bfx_t \defeq \Phi_{0, t}(\bfx_0)$ is a process with differentiable paths, and its law at time $t$ is $\Phi_{0, t} \push \mu_{\bfx_0}$.
+Unlike a diffusion, it carries no randomness beyond its initial value: the path is a deterministic function of its value at any one time.
+
+# The continuity equation
+
+How does the law $\mu_t \defeq \Phi_{0, t} \push \mu_0$ change in time?
+Differentiating $\int f \, \rmd \mu_t = \int f(\Phi_{0, t}(x)) \, \mu_0(\rmd x)$ under the integral gives an equation that makes sense for any curve of laws.
+
+<Statement {...weak} />
+
+If $\mu_t$ has a density $p_t$, differentiable in $t$ and $x$, then an integration by parts turns the weak form into the *continuity equation*
+
+$$
+	\partial_t p_t + \divg(p_t v_t) = 0. @tag(ce-continuity)
+$$
+
+It says that mass is conserved and moves with velocity $v_t$: the rate of change of the mass in a region is the flux $p_t v_t$ through its boundary, by the divergence theorem.
+In fluid mechanics $p_t$ is a density of mass and $p_t v_t$ a momentum density.
+
+<Statement {...pushforward} />
+
+<Proof>
+
+For $f \in C_c^1(\bbR^d)$ and $x \in \bbR^d$, the chain rule gives $\frac{\rmd}{\rmd t} f(\Phi_{0, t}(x)) = \nabla f(\Phi_{0, t}(x)) \cdot v_t(\Phi_{0, t}(x))$.
+The right side is bounded on compact time intervals uniformly in $x$, because $\nabla f$ has compact support, $\Phi_{0, t}^\inv$ of that support is bounded uniformly in $t$, and $v$ is continuous.
+So differentiation under the integral against $\mu_0$ is justified by dominated convergence, and
+
+$$
+	\frac{\rmd}{\rmd t} \int f \, \rmd \mu_t = \int \nabla f\big(\Phi_{0, t}(x)\big) \cdot v_t\big(\Phi_{0, t}(x)\big) \, \mu_0(\rmd x) = \int \nabla f \cdot v_t \, \rmd \mu_t
+$$
+
+by [](eq:pr-image-integral).
+Continuity of $t \mapsto \mu_t$ follows from that of $t \mapsto \Phi_{0, t}(x)$ by dominated convergence.
+
+</Proof>
+
+The converse is the statement that matters.
+It says that if a curve of laws satisfies the continuity equation with a Lipschitz field, then it *is* the image of its initial law under the flow, so that sampling $\bfx_0 \sim \mu_0$ and integrating the ordinary differential equation produces a quantity with law $\mu_t$.
+
+<Statement {...uniqueness} />
+
+The proof in Ambrosio, Gigli and Savaré proceeds by duality: for a test function $f$, the solution $\phi$ of the transport equation $\partial_s \phi + v_s \cdot \nabla \phi = 0$ on $[0, t]$ with $\phi_t = f$ is constant along the flow, and pairing it with a solution of the continuity equation shows that $\int f \, \rmd \mu_t = \int \phi_0 \, \rmd \mu_0$, which determines $\mu_t$.
+The Lipschitz hypothesis enters through the regularity of $\phi$.
+Without it, uniqueness can fail, and the theory of DiPerna, Lions and Ambrosio for Sobolev and BV fields is needed; it is not used in this book.
+
+The vocabulary used from now on is this.
+A vector field $v$ *generates* a curve of laws $(\mu_t)$ if the pair solves the continuity equation.
+A given curve of laws is generated by many vector fields: if $v$ generates it and $w_t$ satisfies $\divg(\mu_t w_t) = 0$ in the weak sense, then $v + w$ generates it as well.
+[](chap:optimal-transport) singles out one of these fields by minimising kinetic energy.
+
+# Densities along a flow
+
+When the flow consists of diffeomorphisms and $\mu_0$ has a density, [%full](statement:pr-change-of-variables) gives the density of $\mu_t$ in terms of the Jacobian determinant of $\Phi_{0, t}$.
+That determinant satisfies a linear differential equation along each trajectory, by Jacobi's formula, and the result is an equation for the density along the trajectory.
+
+<Statement {...liouville} />
+
+<Proof>
+
+Write $J_t(x) \defeq D \Phi_{0, t}(x)$.
+Differentiating the equation of the flow in $x$ gives the variational equation $\dot J_t = D v_t(\Phi_{0, t}(x)) J_t$ with $J_0 = I$, and Jacobi's formula $\frac{\rmd}{\rmd t} \det J_t = \tr(\operatorname{adj} J_t \, \dot J_t)$ gives
+
+$$
+	\frac{\rmd}{\rmd t} \det J_t = \tr\big(D v_t(\Phi_{0, t}(x))\big) \det J_t = \divg v_t\big(\Phi_{0, t}(x)\big) \det J_t.
+$$
+
+So $\det J_t(x) = \exp \int_0^t \divg v_s(\Phi_{0, s}(x)) \, \rmd s$, which is positive.
+By [%full](statement:pr-change-of-variables), $\log p_t(\Phi_{0, t}(x)) = \log p_0(x) - \log \det J_t(x)$, and differentiating in $t$ gives the claim.
+
+</Proof>
+
+The statement is the Lagrangian form of the continuity equation: expanding $\divg(p_t v_t) = v_t \cdot \nabla p_t + p_t \divg v_t$ in [](eq:ce-continuity) and dividing by $p_t$ gives $\partial_t \log p_t + v_t \cdot \nabla \log p_t = -\divg v_t$, whose left side is the derivative of $\log p_t$ along an integral curve.
+A flow compresses where its divergence is negative and the density there rises; this is the content of Liouville's theorem in Hamiltonian mechanics, where the divergence vanishes and density is constant along trajectories.
+
+Integrating along a trajectory from time $0$ to time $T$ gives
+
+$$
+	\log p_0(x) = \log p_T\big(\Phi_{0, T}(x)\big) + \int_0^T \divg v_t\big(\Phi_{0, t}(x)\big) \, \rmd t. @tag(ce-likelihood)
+$$
+
+This is how the likelihood of a data point is computed under a model defined by a flow.
+If the model's law at time $0$ is $\Phi_{T, 0} \push \nu$ for a reference law $\nu$ at time $T$ with known density, the model's density at a point $x$ is obtained by integrating the trajectory from $x$ forward to time $T$, evaluating the reference density there, and adding the integral of the divergence along the way.
+The divergence of a field on $\bbR^d$ costs $d$ times as much as the field itself to evaluate by differentiation.
+In high dimension it is replaced by an unbiased estimate.
+
+<Statement {...hutchinson} />
+
+<Proof>
+
+By linearity of trace and expectation,
+
+$$
+	\EE \bfe^\T A \bfe = \EE \tr(A \bfe \bfe^\T) = \tr(A \, \EE \bfe \bfe^\T) = \tr A.
+$$
+
+For the divergence, $\bfe^\T D v_t(x) \bfe$ is the derivative of $s \mapsto \bfe \cdot v_t(x + s \bfe)$ at $s = 0$, which costs one evaluation of a directional derivative.
+
+</Proof>
+
+With $\bfe$ standard Gaussian or uniform on $\{-1, 1\}^d$, the variance of the estimate is $2 \norm{A_{\rm sym}}_F^2$ in the Gaussian case and smaller for the signs, where $A_{\rm sym}$ is the symmetric part of $A$; these are routine computations.
+
+<History title="From Liouville to continuous normalising flows">
+
+The equation $\partial_t p + \divg(p v) = 0$ is Euler's conservation of mass, from his work on fluids in the 1750s, and the statement that a divergence-free flow preserves volume is Liouville's theorem of 1838 on the Jacobian determinant of the solutions of an ordinary differential equation.
+Its use for generative modeling is recent.
+Rezende and Mohamed [](cite:rezende2015) proposed in 2015 to build flexible laws as images of a Gaussian under compositions of simple invertible maps, *normalising flows*, with the density given by [%full](statement:pr-change-of-variables).
+Chen, Rubanova, Bettencourt and Duvenaud [](cite:chen2018) replaced the composition by the flow of a vector field given by a neural network, with the density given by [](eq:ce-likelihood), and Grathwohl and coauthors [](cite:grathwohl2019) made this practical in high dimension with the trace estimator of Hutchinson [](cite:hutchinson1989).
+These *continuous normalising flows* were trained by maximum likelihood, which requires solving the differential equation at every step of training.
+Part IV describes the method that removed that requirement.
+
+</History>
+
+# The probability flow of a diffusion
+
+The forward equation of a diffusion is a continuity equation in disguise.
+The second-order term spreads the density, and spreading can be described as transport: mass moves down the gradient of the density, with velocity proportional to $-\nabla \log p_t$.
+The quantity that appears deserves a name.
+
+<Statement {...score} />
+
+For a Gaussian $\calN(m, \Sigma)$ the score is $-\Sigma^\inv (x - m)$, a linear field pointing towards the mean.
+For a mixture it is a weighted average of the scores of the components, weighted by the posterior probability of each component given $x$.
+The score does not depend on the normalisation of the density, and it determines a positive $C^1$ density, since $\log p$ is determined up to a constant by its gradient on the connected set $\bbR^d$.
+
+<Statement {...probabilityFlow} />
+
+<Proof>
+
+Where $p_t > 0$, $\nabla p_t = p_t \nabla \log p_t$, so the Fokker–Planck equation of [%full](statement:df-fokker-planck) with $a_t = g(t)^2 I$ reads
+
+$$
+	\partial_t p_t = -\divg(b_t p_t) + \frac{1}{2} g(t)^2 \divg(p_t \nabla \log p_t) = -\divg(p_t v_t).
+$$
+
+Multiplying by $f \in C_c^1$, integrating, and integrating by parts in $x$ shows that $(\mu_t)$ solves the continuity equation with the field $v$, in the weak sense of [%full](statement:ce-weak).
+By [%full](statement:ce-uniqueness), on any interval $[s, T]$ on which $v$ satisfies its hypotheses, $\mu_t = \Phi_{s, t} \push \mu_s$, and since the $\Phi_{s, t}$ are bijections, also $\mu_s = \Phi_{t, s} \push \mu_t$.
+
+</Proof>
+
+The probability flow is
+
+$$
+	\dot x_t = b_t(x_t) - \frac{1}{2} g(t)^2 \nabla \log p_t(x_t). @tag(ce-pf)
+$$
+
+The theorem says that the diffusion and the deterministic flow of [](eq:ce-pf) have the same marginal laws, although their paths are entirely different: the diffusion's paths are rough and random given their starting point, and the flow's are smooth and determined by it.
+For generative modeling the important consequence is the last part of the theorem.
+Running the flow *backwards* in time, from a sample of $\mu_T$, produces a sample of $\mu_s$.
+If the diffusion is the Ornstein–Uhlenbeck process and $T$ is large, then $\mu_T$ is close to $\calN(0, I)$, and a sample of the data law, up to the small time $s$, is obtained by integrating [](eq:ce-pf) backwards from a standard Gaussian.
+What is needed is the score of the noised data law at every time, and Part III shows how to learn it from samples.
+
+The hypotheses are honest but restrictive.
+The score of $p_t$ is Lipschitz for each $t > 0$ when the data law has compact support, by the smoothing of [%full](statement:df-smoothing), but its Lipschitz constant can blow up as $t \downarrow 0$, which is why the theorem is stated on intervals $[s, T]$ with $s > 0$.
+For state-dependent noise the same argument applies with $v_t = b_t - \frac{1}{2 p_t} \divg(a_t p_t)$, the divergence taken row by row.
+
+For the Ornstein–Uhlenbeck process started from a Gaussian, the probability flow is explicit.
+
+<Statement {...ouFlow} />
+
+<Proof>
+
+By [%full](statement:df-ou), $\mu_t = \calN(\alpha_t m, \gamma_t I)$ with $\gamma_t \defeq \alpha_t^2 s^2 + \beta_t^2$, whose score is $-(x - \alpha_t m) / \gamma_t$.
+The field of [](eq:ce-pf) with $b_t(x) = -\theta x$ and $g^2 = 2 \theta$ is $-\theta x + \theta (x - \alpha_t m) / \gamma_t$, which is affine with constant Lipschitz constant, so the theorem applies on all of $[0, T]$.
+Since $\dot\alpha_t = -\theta \alpha_t$ and $1 - \gamma_t = \alpha_t^2 (1 - s^2)$, a direct differentiation shows that $\alpha_t m + (\gamma_t^{1/2} / s)(x - m)$ satisfies the equation, and it equals $x$ at $t = 0$.
+
+</Proof>
+
+The flow map is affine and increasing, and it sends $\calN(m, s^2 I)$ to $\calN(\alpha_t m, v_t I)$ by rescaling the deviation from the mean.
+It is the simplest map between the two laws, and [](chap:optimal-transport) shows it is the optimal one.
+For a mixture the probability flow is no longer affine, but it is still explicit, since the score of a mixture of Gaussians is.
+
+<FlowPlot>
+
+The Ornstein–Uhlenbeck process with $\theta = 1$ from the mixture of the previous chapter, and its probability flow.
+The shading is the density $p_t$, the same for both.
+In the stochastic mode the curves are paths of the diffusion; in the deterministic mode they are integral curves of [](eq:ce-pf), computed with the exact score of the noised mixture.
+Run forwards, the deterministic curves start from samples of the data law and never cross, and they bunch together where the density is high.
+Run backwards from samples of $\calN(0, 1)$ at the final time, they end in the three modes in the right proportions, as the histogram on the right shows against the data density; the small error comes from the difference between $\mu_T$ and $\calN(0, 1)$, which shrinks as $T$ grows.
+
+</FlowPlot>
+
+# Summary
+
+A field $v$ that is continuous and Lipschitz in space has a flow of homeomorphisms $\Phi_{s, t}$ ([%full](statement:ce-flow)), and the images $\mu_t = \Phi_{0, t} \push \mu_0$ solve the continuity equation $\partial_t \mu_t + \divg(\mu_t v_t) = 0$ ([%full](statement:ce-weak), [%full](statement:ce-pushforward)).
+Conversely, a curve of laws solving the continuity equation with such a field is the image of its initial law under the flow ([%full](statement:ce-uniqueness)).
+Along a trajectory, the logarithm of the density decreases at the rate of the divergence ([%full](statement:ce-liouville)), which gives the likelihood of a flow model by an integral along a trajectory, and the divergence can be estimated without bias from one directional derivative ([%full](statement:ce-hutchinson)).
+
+The forward equation of a diffusion with noise $g(t) I$ is the continuity equation with velocity $b_t - \frac{1}{2} g(t)^2 \nabla \log p_t$, involving the score ([%full](statement:ce-score)), so the deterministic probability flow has the same marginal laws as the diffusion and transports them in either direction ([%full](statement:ce-probability-flow)).
+For the Ornstein–Uhlenbeck process from a Gaussian it is an affine rescaling ([%full](statement:ce-ou-flow)).
+The next chapter asks which of the many maps between two laws is the most economical.

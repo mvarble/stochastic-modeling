@@ -128,3 +128,58 @@ export function w1(mix, xs) {
 	for (let i = 0; i < n; i++) d += Math.abs(s[i] - quantile(mix, (i + 0.5) / n));
 	return n ? d / n : NaN;
 }
+
+// The standard normal quantile, by bisection.
+export function PhiInv(u) {
+	let lo = -12;
+	let hi = 12;
+	for (let k = 0; k < 64; k++) {
+		const mid = 0.5 * (lo + hi);
+		if (Phi(mid) < u) lo = mid;
+		else hi = mid;
+	}
+	return 0.5 * (lo + hi);
+}
+
+// The monotone (optimal) map T = Phi^{-1} o F from a mixture to N(0, 1),
+// tabulated on a grid, with its derivative T' = p / phi(T).
+export function otToNormal(mix, lo = -6, hi = 6, n = 1200) {
+	const xs = [];
+	const T = [];
+	const dT = [];
+	for (let i = 0; i < n; i++) {
+		const x = lo + ((i + 0.5) / n) * (hi - lo);
+		const y = PhiInv(Math.min(Math.max(cdf(mix, x), 1e-15), 1 - 1e-15));
+		xs.push(x);
+		T.push(y);
+		dT.push(pdf(mix, x) / Math.max(phi(y, 0, 1), 1e-300));
+	}
+	return { xs, T, dT, lo, hi, n };
+}
+
+// The density at x of ((1 - t) id + t T) pushed forward from the mixture,
+// for a tabulated monotone map.
+export function displacedDensity(mix, map, t, x) {
+	const { xs, T, dT } = map;
+	const pos = (i) => (1 - t) * xs[i] + t * T[i];
+	let lo = 0;
+	let hi = xs.length - 1;
+	if (x <= pos(lo) || x >= pos(hi)) return 0;
+	while (hi - lo > 1) {
+		const mid = (lo + hi) >> 1;
+		if (pos(mid) < x) lo = mid;
+		else hi = mid;
+	}
+	const r = (x - pos(lo)) / (pos(hi) - pos(lo));
+	const at = (i) => pdf(mix, xs[i]) / ((1 - t) + t * dT[i]);
+	return (1 - r) * at(lo) + r * at(hi);
+}
+
+// The map value T(x) by linear interpolation in the table.
+export function mapAt(map, x) {
+	const { xs, T, lo, hi, n } = map;
+	const f = ((x - lo) / (hi - lo)) * n - 0.5;
+	const i = Math.max(0, Math.min(n - 2, Math.floor(f)));
+	const r = Math.max(0, Math.min(1, f - i));
+	return (1 - r) * T[i] + r * T[i + 1];
+}

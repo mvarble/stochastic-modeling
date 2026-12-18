@@ -2,4 +2,205 @@
 title: Optimal transport
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import OTPlot from './OTPlot.svelte';
+	import * as coupling from './statements/ot-coupling.md';
+	import * as existence from './statements/ot-existence.md';
+	import * as wasserstein from './statements/ot-wasserstein.md';
+	import * as brenier from './statements/ot-brenier.md';
+	import * as oneDim from './statements/ot-one-dim.md';
+	import * as gaussian from './statements/ot-gaussian.md';
+	import * as displacement from './statements/ot-displacement.md';
+	import * as benamouBrenier from './statements/ot-benamou-brenier.md';
+	import * as tangent from './statements/ot-tangent.md';
+</script>
+
+Many maps push a given law to another, and many vector fields move one along a given curve.
+Optimal transport chooses among them by cost.
+For the quadratic cost the optimal map is the gradient of a convex function, the straight-line interpolation along it is a geodesic for a distance between laws, and its velocity minimises kinetic energy among all fields that move the law along the same curve.
+These three facts reappear in the rest of the book: in [](chap:langevin), where the Fokker–Planck equation of the Langevin diffusion is a gradient flow for this distance; in [](chap:couplings), where coupling data and noise optimally makes the paths of a flow straight; and in [](chap:energy-matching), where velocity fields are sought as gradients of potentials.
+
+The chapter develops the theory as far as it is used, with proofs where they are short and citations to Villani [](cite:villani2003) and Santambrogio [](cite:santambrogio2015) where they are not.
+It uses [](chap:processes) and the continuity equation of [](chap:continuity-equation).
+
+# Couplings and the problems of Monge and Kantorovich
+
+<Statement {...coupling} />
+
+A coupling is the joint law of two quantities with prescribed marginal laws; in probability it is a *coupling* of $\mu$ and $\nu$, and in the literature on transport a *transport plan*.
+It always exists, since $\mu \otimes \nu$ is one.
+A map $T$ with $T \push \mu = \nu$ induces the coupling $(\id, T) \push \mu$, the law of $(\bfx, T(\bfx))$ for $\bfx \sim \mu$, which is concentrated on the graph of $T$: such a coupling is *deterministic*.
+Monge's problem asks for the cheapest map, and Kantorovich's for the cheapest coupling.
+The second is a linear minimisation over a convex set, and it always has a solution.
+
+<Statement {...existence} />
+
+<Proof>
+
+The set $\Cpl(\mu, \nu)$ is tight, since for compact sets $K$ and $L$ with $\mu(K^c), \nu(L^c) < \epsilon$ every coupling gives $(K \times L)^c$ mass less than $2 \epsilon$, and it is closed for the weak topology, since its defining constraints are closed.
+By Prokhorov's theorem it is compact.
+The map $\pi \mapsto \int c \, \rmd \pi$ is lower semicontinuous for the weak topology, since $c$ is the increasing limit of bounded continuous functions $c_n$ (for instance $c_n(z) \defeq \inf_w \{c(w) + n \abs{z - w}\} \wedge n$) and a supremum of continuous functions is lower semicontinuous.
+A lower semicontinuous function on a compact set attains its infimum.
+
+</Proof>
+
+Monge's problem may have no solution: if $\mu$ is a point mass and $\nu$ is not, no map pushes $\mu$ to $\nu$.
+Kantorovich's relaxation allows mass from one point to be split, which is why it is always solvable.
+For the quadratic cost and a $\mu$ with a density, the next section shows that the optimal coupling is deterministic, so that the two problems have the same solution.
+
+# The quadratic cost
+
+<Statement {...wasserstein} />
+
+By [%full](statement:ot-existence) the infimum is attained, by an *optimal coupling*.
+The function $\Wass_2$ is a metric on $\Prob_2(\bbR^d)$, and convergence in it is weak convergence together with convergence of second moments [Chapter 7](cite:villani2003).
+Expanding the square, $\int \abs{x - y}^2 \, \rmd \pi = \int \abs{x}^2 \, \rmd \mu + \int \abs{y}^2 \, \rmd \nu - 2 \int x \cdot y \, \pi(\rmd x, \rmd y)$, and the first two terms do not depend on $\pi$; so the quadratic problem is to find the coupling that *maximises the correlation* $\int x \cdot y \, \rmd \pi$.
+Its solution has a remarkable structure.
+
+<Statement {...brenier} />
+
+The proof is too long to give in full, but its structure is instructive.
+The support of an optimal coupling is *cyclically monotone*: for any points $(x_1, y_1), \dots, (x_n, y_n)$ of the support, $\sum_i x_i \cdot y_i \ge \sum_i x_i \cdot y_{i+1}$ with indices modulo $n$, since otherwise permuting the targets would increase the correlation on a set of positive mass.
+By Rockafellar's theorem, a cyclically monotone set lies in the graph of the subdifferential of a convex function $\phi$.
+A convex function is differentiable Lebesgue-almost everywhere, by Rademacher's theorem, so when $\mu$ has a density the subdifferential is single-valued $\mu$-almost everywhere, and the coupling is concentrated on the graph of $\nabla \phi$.
+Uniqueness comes from the same argument applied to the half-sum of two optimal couplings, which is again optimal and so again deterministic.
+
+The last part of the theorem is the one used most: to verify that a map is optimal, it suffices to check that it pushes $\mu$ to $\nu$ and that it is the gradient of a convex function.
+On the line, gradients of convex functions are the nondecreasing functions.
+
+<Statement {...oneDim} />
+
+<Proof>
+
+Since $\mu$ has no atoms, $F_\mu$ is continuous and $F_\mu(\bfx)$ is uniform on $[0, 1]$ for $\bfx \sim \mu$; and $F_\nu^\inv(\bfu)$ has law $\nu$ for $\bfu$ uniform on $(0, 1)$, by the definition of the generalised inverse.
+So $T \push \mu = \nu$.
+The map $T$ is nondecreasing, hence the derivative almost everywhere of the convex function $\phi(x) \defeq \int_0^x T(r) \, \rmd r$, and [%full](statement:ot-brenier) identifies it as the optimal map.
+
+</Proof>
+
+The optimal coupling on the line pairs quantiles with equal quantiles: the leftmost mass goes to the leftmost place.
+It is optimal for every strictly convex cost of the difference $x - y$, not only the quadratic one [§2.2](cite:villani2003), a fact used in [](chap:couplings).
+In several dimensions the other explicit case is the Gaussian one.
+
+<Statement {...gaussian} />
+
+<Proof>
+
+The matrix $A$ is symmetric positive definite, so $T$ is the gradient of the convex quadratic $x \mapsto m_\nu \cdot x + \frac{1}{2} (x - m_\mu)^\T A (x - m_\mu)$.
+It pushes $\calN(m_\mu, \Sigma_\mu)$ to the Gaussian with mean $m_\nu$ and covariance $A \Sigma_\mu A$, and
+
+$$
+	A \Sigma_\mu A = \Sigma_\mu^{-1/2} M^{1/2} \Sigma_\mu^{-1/2} \Sigma_\mu \Sigma_\mu^{-1/2} M^{1/2} \Sigma_\mu^{-1/2} = \Sigma_\mu^{-1/2} M \Sigma_\mu^{-1/2} = \Sigma_\nu,
+$$
+
+with $M \defeq \Sigma_\mu^{1/2} \Sigma_\nu \Sigma_\mu^{1/2}$.
+By [%full](statement:ot-brenier) it is the optimal map.
+The cost is $\EE \abs{\bfx - T(\bfx)}^2$ for $\bfx \sim \calN(m_\mu, \Sigma_\mu)$, which is $\abs{m_\mu - m_\nu}^2 + \tr\big((I - A) \Sigma_\mu (I - A)\big)$, and expanding gives the formula, using $\tr(A \Sigma_\mu) = \tr(M^{1/2})$.
+
+</Proof>
+
+The probability flow of the Ornstein–Uhlenbeck process from a Gaussian, [%full](statement:ce-ou-flow), is an increasing affine map between Gaussians with scalar covariances, hence the optimal map between them by the proposition.
+This is special to Gaussians.
+For other initial laws the flow map of a probability flow is not, in general, an optimal transport map.
+
+# Displacement interpolation
+
+An optimal map defines a curve of laws by moving each particle along the straight segment to its image at constant speed.
+
+<Statement {...displacement} />
+
+<Proof>
+
+1. The law of $(T_s(\bfx), T_t(\bfx))$ for $\bfx \sim \mu$ is a coupling of $\mu_s$ and $\mu_t$, and $T_t(x) - T_s(x) = (t - s)(T(x) - x)$, so $\Wass_2(\mu_s, \mu_t) \le \abs{t - s} \Wass_2(\mu, \nu)$.
+   If the inequality were strict for some $s < t$, the triangle inequality along $0 \le s \le t \le 1$ would give $\Wass_2(\mu, \nu) < \Wass_2(\mu, \nu)$.
+2. Since $\phi$ is convex, its gradient is monotone, $(T(x) - T(y)) \cdot (x - y) \ge 0$, and so
+
+   $$
+   	\big(T_t(x) - T_t(y)\big) \cdot (x - y) = (1 - t) \abs{x - y}^2 + t \big(T(x) - T(y)\big) \cdot (x - y) \ge (1 - t) \abs{x - y}^2.
+   $$
+
+   By the Cauchy–Schwarz inequality, $\abs{T_t(x) - T_t(y)} \ge (1 - t) \abs{x - y}$, so $T_t$ is injective with a $(1 - t)^\inv$-Lipschitz inverse on its image.
+3. Along $t \mapsto T_t(x)$ the velocity is $T(x) - x$, which is $v_t$ at the current point by definition.
+   The integral is $\int \abs{T(x) - x}^2 \, \mu(\rmd x) = \Wass_2(\mu, \nu)^2$ for every $t$.
+   That $(\mu_t, v_t)$ solves the continuity equation is the computation of [%full](statement:ce-pushforward), with $T_t$ in place of the flow map.
+
+</Proof>
+
+Part 2 is the geometric heart of the matter: *optimal paths do not cross*.
+Two particles that start at different points are at different points at every intermediate time, so the velocity $v_t$ is a well-defined function of position, and the curve $(\mu_t)$ is generated by a vector field whose integral curves are the straight segments themselves.
+For an arbitrary coupling this fails: segments from $x$ to $y$ and from $x'$ to $y'$ can cross, and then no single velocity at the crossing point is the velocity of both.
+[](chap:flow-matching) shows what happens then, and [](chap:couplings) returns to this proposition.
+
+<OTPlot>
+
+Two couplings of the book's mixture $\mu$ (at $t = 0$) with $\calN(0, 1)$ (at $t = 1$), and the curves of laws they define by moving mass along straight segments.
+With the optimal coupling, quantiles are paired with quantiles, the segments do not cross, and the shading is the displacement interpolation of [%full](statement:ot-displacement).
+With the independent coupling, every point of the mixture is paired with every point of the Gaussian, the segments cross everywhere, and the shading is the law of $(1 - t) \bfx + t \bfz$ with $\bfx \sim \mu$ and $\bfz \sim \calN(0, 1)$ independent.
+The readout gives the kinetic energy $\EE \abs{\bfy - \bfx}^2$ of each coupling; the optimal one attains $\Wass_2(\mu, \calN(0, 1))^2$.
+The right panel compares the two laws at the selected time, the optimal one solid and the independent one dashed.
+
+</OTPlot>
+
+# The dynamic formulation
+
+Part 3 of the proposition computes the kinetic energy of the displacement interpolation, and it equals the squared distance between the endpoints.
+No other way of moving the law costs less.
+
+<Statement {...benamouBrenier} />
+
+<Proof>
+
+The displacement interpolation of [%full](statement:ot-displacement) is admissible and attains $\Wass_2(\mu, \nu)^2$.
+Conversely, let $(\mu_t, v_t)$ be admissible with $v$ satisfying the hypotheses of [%full](statement:ce-uniqueness), and let $\Phi$ be its flow.
+By that theorem $\mu_t = \Phi_{0, t} \push \mu$; let $\bfx_0 \sim \mu$ and $\bfx_t \defeq \Phi_{0, t}(\bfx_0)$.
+Then $(\bfx_0, \bfx_1)$ is a coupling of $\mu$ and $\nu$, and by the Cauchy–Schwarz inequality in time,
+
+$$
+	\int_0^1 \int \abs{v_t}^2 \, \rmd \mu_t \, \rmd t = \EE \int_0^1 \abs{\dot\bfx_t}^2 \, \rmd t \ge \EE \Big\lvert \int_0^1 \dot\bfx_t \, \rmd t \Big\rvert^2 = \EE \abs{\bfx_1 - \bfx_0}^2 \ge \Wass_2(\mu, \nu)^2.
+$$
+
+</Proof>
+
+The theorem trades a static problem over couplings for a dynamic problem over curves of laws and the fields that generate them, the form in which optimal transport is a problem of fluid mechanics: among all motions of a fluid that carry the density $\mu$ to the density $\nu$ in unit time, find the one with least kinetic energy.
+The proof shows where the inequality is strict: either the particles do not move at constant speed, or they do not move along straight lines, or the coupling they realise is not optimal.
+
+Among the many fields that generate one and the same curve of laws, which has the least kinetic energy?
+The answer is a projection.
+
+<Statement {...tangent} />
+
+<Proof>
+
+Fix $t$ and write $\langle \cdot, \cdot \rangle$ for the inner product of $L^2(\mu_t; \bbR^d)$.
+Let $P_t$ be the orthogonal projection onto $\calT_t$.
+For every $f \in C_c^\infty$, $\langle \nabla f, v_t - P_t v_t \rangle = 0$, so $\int \nabla f \cdot P_t v_t \, \rmd \mu_t = \int \nabla f \cdot v_t \, \rmd \mu_t$: the field $P v$ generates the same curve, since the continuity equation sees a field only through these integrals.
+The same computation shows that two fields $v$ and $v'$ generate the same curve if and only if $v_t - v'_t \perp \calT_t$ for almost every $t$, and then $P_t v_t = P_t v'_t$.
+By Pythagoras, $\norm{v_t}^2 = \norm{P_t v_t}^2 + \norm{v_t - P_t v_t}^2$, which proves minimality and uniqueness.
+
+</Proof>
+
+The space $\calT_t$ is the *tangent space* of $\Prob_2$ at $\mu_t$ in the formal Riemannian geometry of Otto [](cite:otto2001): a curve of laws is a curve in a manifold, its velocity is a vector field modulo fields whose flux $\mu_t w_t$ is divergence-free, and the representative of least norm is a gradient.
+The kinetic energy is the squared length of the velocity, and the theorem of Benamou and Brenier says that $\Wass_2$ is the geodesic distance of this metric.
+In particular the velocity field of the displacement interpolation is, at each time, in $\calT_t$.
+For smooth enough data the decomposition $v_t = \nabla \psi_t + w_t$ with $\divg(\mu_t w_t) = 0$ is a weighted Helmholtz decomposition, and $\psi_t$ solves the elliptic equation $\divg(\mu_t \nabla \psi_t) = \divg(\mu_t v_t)$.
+
+<History title="Monge, Kantorovich and Brenier">
+
+Gaspard Monge's memoir of 1781 [](cite:monge1781) on *déblais et remblais* asked how to move a pile of earth into a hole of the same volume at the least total cost, measured by distance times mass, and observed that optimal paths do not cross.
+The problem resisted solution for a century and a half, largely because the constraint that the plan be a map is not convex.
+Kantorovich's relaxation of 1942 [](cite:kantorovich1942), written in the context of the planning of production and without reference to Monge, replaced maps by couplings and gave the duality theory that made the problem linear; it was part of the work on the optimal allocation of resources for which he shared the Nobel prize in economics in 1975.
+Brenier's theorem of 1991 [](cite:brenier1991) settled the quadratic case, and McCann's displacement interpolation [](cite:mccann1997), Benamou and Brenier's fluid-mechanical formulation [](cite:benamou2000) and Otto's Riemannian calculus [](cite:otto2001) turned optimal transport into a geometry of the space of laws within a decade.
+
+</History>
+
+# Summary
+
+Kantorovich's problem asks for the coupling of two laws ([%full](statement:ot-coupling)) that minimises an expected cost, and it has a solution for every lower semicontinuous cost ([%full](statement:ot-existence)).
+For the quadratic cost its value defines the Wasserstein distance ([%full](statement:ot-wasserstein)), and when the first law has a density the optimal coupling is given by a unique map, the gradient of a convex function ([%full](statement:ot-brenier)); on the line it pairs quantiles ([%full](statement:ot-one-dim)), and between Gaussians it is affine ([%full](statement:ot-gaussian)).
+
+Moving mass along straight segments to its optimal image gives a geodesic of $\Wass_2$ along which paths do not cross, generated by a velocity field whose kinetic energy is constant and equal to $\Wass_2^2$ ([%full](statement:ot-displacement)).
+No other way of moving the law costs less ([%full](statement:ot-benamou-brenier)), and among the fields that generate a given curve of laws the least costly is the projection onto gradients ([%full](statement:ot-tangent)).
+The next chapter uses this geometry to describe the Langevin diffusion as a gradient flow.

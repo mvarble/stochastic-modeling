@@ -2,4 +2,210 @@
 title: Flow matching
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import FlowMatchingPlot from './FlowMatchingPlot.svelte';
+	import * as interpolant from './statements/fm-interpolant.md';
+	import * as marginal from './statements/fm-marginal.md';
+	import * as generation from './statements/fm-generation.md';
+	import * as gaussianFm from './statements/fm-gaussian.md';
+	import * as diffusion from './statements/fm-diffusion.md';
+	import * as cfm from './statements/fm-cfm.md';
+	import * as scoreVelocity from './statements/fm-score-velocity.md';
+	import * as w2 from './statements/fm-w2.md';
+</script>
+
+[%full](statement:dm-velocity) found that the probability flow of a diffusion model moves each point with the average velocity of the noising paths that pass through it.
+Nothing in that statement needs a diffusion.
+Take any way of joining a data point to a reference point by a curve, and any way of pairing data points with reference points; the curves through a point $x$ at time $t$ have an average velocity, and the field of average velocities transports the law of the curve's position at time $0$ to its law at time $1$.
+Since an average velocity is a conditional expectation, it can be learned by regression, exactly as the score was in [](chap:score-matching).
+This is *flow matching*.
+
+The construction has three advantages over the diffusion route.
+The reference law need not be Gaussian, and need not be independent of the data: any coupling of the two laws can be used, which [](chap:couplings) exploits.
+The curves can be chosen freely, for instance as straight lines.
+And the error analysis is a deterministic one, for ordinary differential equations, which gives a Wasserstein bound by Grönwall's inequality.
+The chapter uses [](chap:continuity-equation), [](chap:optimal-transport) for the coupling vocabulary, [](chap:score-matching) and [](chap:diffusion-models).
+
+Time runs from data to noise, as everywhere in this book: the data law is at $t = 0$, the reference law at $t = 1$, and generation integrates the flow backwards.
+Much of the literature on flow matching uses the opposite convention, with noise at $0$ and data at $1$; translating between the two replaces $t$ by $1 - t$ and changes the sign of every velocity.
+
+# Interpolants and their velocity
+
+<Statement {...interpolant} />
+
+The two standard examples are the *linear interpolant* $I_t(x, y) = (1 - t) x + t y$ and the *Gaussian interpolants* $I_t(x, y) = \alpha_t x + \beta_t y$ with $\mu_1 = \calN(0, I)$ and the independent coupling, which are the noise schedules of [%full](statement:dm-schedule), extended to $t = 1$ with $\alpha_1 = 0$ and $\beta_1 = 1$.
+For each pair $(x_0, x_1)$ the interpolant is a curve, and its velocity $\partial_t I_t(x_0, x_1)$ is known.
+Curves for different pairs may cross: through a point $x$ at time $t$ pass the curves of many pairs, with many velocities, so the curves are not the trajectories of any one vector field.
+Averaging resolves the conflict.
+
+<Statement {...marginal} />
+
+<Proof>
+
+Let $f \in C_c^1(\bbR^d)$.
+For each $\omega$, $t \mapsto f(\bfx_t)$ is $C^1$, and
+
+$$
+	f(\bfx_t) - f(\bfx_0) = \int_0^t \nabla f(\bfx_s) \cdot \dot\bfx_s \, \rmd s, \qquad \dot\bfx_s \defeq \partial_s I_s(\bfx_0, \bfx_1).
+$$
+
+The integrand is bounded by $\norm{\nabla f}_\infty \abs{\dot\bfx_s}$, which is integrable on $\Omega \times [0, 1]$ by hypothesis, so Fubini–Tonelli allows the expectation to be taken inside, and the tower property gives
+
+$$
+	\EE[\nabla f(\bfx_s) \cdot \dot\bfx_s] = \EE\big[ \nabla f(\bfx_s) \cdot \EE[\dot\bfx_s \mid \bfx_s] \big] = \int \nabla f \cdot v_s \, \rmd \mu_s.
+$$
+
+Hence $\int f \, \rmd \mu_t - \int f \, \rmd \mu_0 = \int_0^t \int \nabla f \cdot v_s \, \rmd \mu_s \, \rmd s$, which is absolutely continuous with the derivative required by [%full](statement:ce-weak).
+Weak continuity of $t \mapsto \mu_t$ follows from the continuity of the paths of $\bfx$ and dominated convergence.
+The integrability of $v$ follows from Jensen's inequality for conditional expectations, $\int \abs{v_t} \, \rmd \mu_t \le \EE \abs{\dot\bfx_t}$.
+
+</Proof>
+
+The field
+
+$$
+	v_t(x) = \EE\big[ \partial_t I_t(\bfx_0, \bfx_1) \mid \bfx_t = x \big] @tag(fm-marginal-velocity)
+$$
+
+is called the *marginal velocity*, and $\partial_t I_t(x_0, x_1)$, the velocity of a single curve, the *conditional velocity*.
+The proof is the whole theory: the continuity equation is linear in the pair $(\mu_t, \mu_t v_t)$, and conditional expectation preserves the pairing with gradients of test functions.
+
+The continuity equation alone does not say that the flow of $v$ carries $\mu_0$ to $\mu_1$; that requires the uniqueness theorem of [](chap:continuity-equation).
+
+<Statement {...generation} />
+
+<Proof>
+
+[%full](statement:fm-marginal) and [%full](statement:ce-uniqueness) applied on $[0, 1]$, together with the identity $\Phi_{1, t} = \Phi_{t, 1}^\inv$ of [%full](statement:ce-flow).
+
+</Proof>
+
+The Lipschitz hypothesis is a hypothesis on the marginal velocity, not on the interpolant, and near the data end it can fail: if the data law is concentrated on a lower-dimensional set, the marginal velocity of a Gaussian interpolant is not Lipschitz uniformly up to $t = 0$, for the same reason that the score is not.
+As in [%full](statement:tr-generation), the remedy is to stop at a small time $\delta > 0$ and to accept $\mu_\delta$ in place of $\mu_0$.
+
+For Gaussian laws everything is explicit, and the example shows that the marginal flow is not the interpolant.
+
+<Statement {...gaussianFm} />
+
+<Proof>
+
+The pair $(\dot\bfx_t, \bfx_t) = (\bfx_1 - \bfx_0, (1 - t) \bfx_0 + t \bfx_1)$ is jointly Gaussian with means $-m$ and $(1 - t) m$, variance $\gamma_t$ of $\bfx_t$, and covariance $\Cov(\bfx_1 - \bfx_0, (1 - t) \bfx_0 + t \bfx_1) = t - (1 - t) s^2$.
+The conditional expectation of one component of a Gaussian vector given another is affine, with slope the covariance over the variance, and $\dot\gamma_t = 2 (t - (1 - t) s^2)$.
+
+</Proof>
+
+The marginal velocity transports the Gaussian $\calN((1 - t) m, \gamma_t)$ by an affine map at each time, stretching it at the rate $\dot\gamma_t / (2 \gamma_t)$, and its trajectories are not straight lines unless $s = 1$: a straight interpolation between independent pairs does not produce straight trajectories.
+[](chap:couplings) asks which couplings do.
+
+The diffusion models of [](chap:diffusion-models) are the case of Gaussian interpolants.
+
+<Statement {...diffusion} />
+
+<Proof>
+
+With $\dot\bfx_t = \dot\alpha_t \bfx_0 + \dot\beta_t \bfz$, the marginal velocity is $\dot\alpha_t \EE[\bfx_0 \mid \bfx_t = x] + \dot\beta_t \EE[\bfz \mid \bfx_t = x]$, which is the velocity of [%full](statement:dm-velocity).
+
+</Proof>
+
+# Learning the velocity by regression
+
+The marginal velocity is a conditional expectation, and [%full](statement:sm-regression) makes it the minimiser of a least-squares loss whose target, the conditional velocity, is computable.
+
+<Statement {...cfm} />
+
+<Proof>
+
+Let $\bftau$ be uniform on $[0, 1]$ and independent of $(\bfx_0, \bfx_1)$.
+By Fubini–Tonelli the two integrals are $\EE \abs{u_{\bftau}(\bfx_{\bftau}) - \dot\bfx_{\bftau}}^2$ and $\EE \abs{u_{\bftau}(\bfx_{\bftau}) - v_{\bftau}(\bfx_{\bftau})}^2$, and $\EE[\dot\bfx_{\bftau} \mid \bftau, \bfx_{\bftau}] = v_{\bftau}(\bfx_{\bftau})$ by the definition of $v$ applied at each time.
+Apply [%full](statement:sm-regression) with the predictor $(\bftau, \bfx_{\bftau})$ and the target $\dot\bfx_{\bftau}$.
+
+</Proof>
+
+The loss
+
+$$
+	\int_0^1 \EE \abs{u_t(\bfx_t) - \partial_t I_t(\bfx_0, \bfx_1)}^2 \, \rmd t @tag(fm-loss)
+$$
+
+is the *conditional flow-matching loss*, and its sample average is computed by drawing a pair from the coupling, a time from the uniform law, and comparing the model at the interpolated point with the velocity of the interpolant.
+The theorem is the statement that it differs by a constant from the *flow-matching loss* $\int_0^1 \EE \abs{u_t(\bfx_t) - v_t(\bfx_t)}^2 \, \rmd t$, which cannot be computed.
+For the linear interpolant the target is simply $\bfx_1 - \bfx_0$: the model is asked to predict, from a point on the segment, the displacement between its endpoints.
+
+For a Gaussian interpolant, a velocity and a score determine each other, so a model fitted by flow matching can also drive the stochastic samplers of [%full](statement:tr-family).
+
+<Statement {...scoreVelocity} />
+
+<Proof>
+
+From [%full](statement:fm-diffusion), $v_t(x) = \dot\alpha_t \hat x_0 + \dot\beta_t \hat z$ with $x = \alpha_t \hat x_0 + \beta_t \hat z$, and $\hat z = -\beta_t \nabla \log p_t(x)$ by [%full](statement:sm-tweedie).
+Eliminate $\hat x_0 = (x - \beta_t \hat z) / \alpha_t$.
+
+</Proof>
+
+For the linear interpolant, $v_t(x) = -\big( x + t \nabla \log p_t(x) \big) / (1 - t)$.
+
+<FlowMatchingPlot>
+
+The interpolants of the book's mixture with $\calN(0, 1)$ under the independent coupling: the linear one, $(1 - t) x_0 + t x_1$, and the trigonometric Gaussian one, $\cos(\pi t / 2) x_0 + \sin(\pi t / 2) x_1$.
+The grey segments or arcs are conditional paths $t \mapsto I_t(x_0, x_1)$ for random pairs, which cross; the coloured curves are trajectories of the marginal velocity [](eq:fm-marginal-velocity), computed exactly from the posterior of [%full](statement:sm-mixture), integrated backwards from $\calN(0, 1)$ at $t = 1$ by the Euler scheme with the selected number of steps.
+The shading is the density of $\bfx_t$.
+The histogram shows where 1000 backward trajectories end, against the data density, and the readout gives their 1-Wasserstein distance to the data law.
+
+</FlowMatchingPlot>
+
+# The error of a learned flow
+
+A fitted field $u$ is generated from by integrating it backwards from the reference law.
+Its error is the distance between the law so produced and the data law, and Grönwall's inequality bounds it by the flow-matching loss.
+
+<Statement {...w2} />
+
+<Proof>
+
+Let $\bfy \sim \mu_1$, and put $\bfx_t \defeq \Phi^v_{1, t}(\bfy)$ and $\hat\bfx_t \defeq \Phi^u_{1, t}(\bfy)$.
+By [%full](statement:fm-generation), $\bfx_t \sim \mu_t$ for every $t$, and $\hat\bfx_0 \sim \hat\mu$, so $(\bfx_0, \hat\bfx_0)$ is a coupling of $\mu_0$ and $\hat\mu$ and $\Wass_2(\mu_0, \hat\mu)^2 \le \EE \abs{\bfx_0 - \hat\bfx_0}^2$.
+The difference $\bfe_t \defeq \bfx_t - \hat\bfx_t$ vanishes at $t = 1$, and
+
+$$
+	\dot\bfe_t = \big( v_t(\bfx_t) - u_t(\bfx_t) \big) + \big( u_t(\bfx_t) - u_t(\hat\bfx_t) \big).
+$$
+
+Integrating from $t$ to $1$, with $\abs{u_r(\bfx_r) - u_r(\hat\bfx_r)} \le L_r \abs{\bfe_r}$,
+
+$$
+	\abs{\bfe_t} \le \int_t^1 \abs{v_r(\bfx_r) - u_r(\bfx_r)} \, \rmd r + \int_t^1 L_r \abs{\bfe_r} \, \rmd r,
+$$
+
+and Grönwall's inequality, applied in the reversed time, gives
+
+$$
+	\abs{\bfe_0} \le \exp\Big( \int_0^1 L_r \, \rmd r \Big) \int_0^1 \abs{v_r(\bfx_r) - u_r(\bfx_r)} \, \rmd r.
+$$
+
+Square, apply the Cauchy–Schwarz inequality to the last integral, and take expectations, using $\bfx_r \sim \mu_r$.
+
+</Proof>
+
+The bound has the same structure as [%full](statement:dm-kl-bound): an error in the starting law, which is zero here because the flow is started from $\mu_1$ itself, plus a mean-square error of the fitted field along the true marginals, which is the training loss up to a constant.
+The difference is the price: the diffusion bound is free of any Lipschitz constant, because the noise of the reversed equation is shared by the true and fitted processes and Girsanov's theorem compares them exactly, while the deterministic bound pays the factor $e^{\int L}$, which is large when the fitted field is steep.
+Straighter flows, for which the field varies slowly, pay less; that is one motivation for the next chapter.
+
+<History title="Flow matching">
+
+Three groups proposed the regression of [%full](statement:fm-cfm) independently and almost simultaneously in 2022, in papers that appeared at the same conference in 2023.
+Lipman, Chen, Ben-Hamu, Nickel and Le [](cite:lipman2023) called it flow matching and used Gaussian conditional paths, including straight ones, with an independent Gaussian reference law.
+Liu, Gong and Liu [](cite:liu2023) called it rectified flow, used straight lines between arbitrary couplings, and proposed to straighten the flow by iterating the construction, which is the subject of [](chap:couplings).
+Albergo and Vanden-Eijnden [](cite:albergo2023) called the curves stochastic interpolants and developed the theory for general interpolation maps, later extended to include noise and to recover diffusion models [](cite:albergo2023si).
+The idea that a field of conditional expectations of velocities transports the marginal laws is older, and is implicit in the probability flow of [](cite:song2021); what was new was to treat the interpolation, rather than a diffusion, as the primitive object.
+
+</History>
+
+# Summary
+
+An interpolant joins a data point to a reference point by a curve ([%full](statement:fm-interpolant)), and the conditional expectation of the curve's velocity given its position, the marginal velocity [](eq:fm-marginal-velocity), generates the curve of marginal laws ([%full](statement:fm-marginal)); when it is Lipschitz its flow, run backwards from the reference law, produces the data law ([%full](statement:fm-generation)).
+The marginal trajectories are not the interpolating curves, even for Gaussian laws ([%full](statement:fm-gaussian)), and Gaussian interpolants recover the probability flow of diffusion models ([%full](statement:fm-diffusion)).
+The marginal velocity is the minimiser of the conditional flow-matching loss, a regression on the velocity of the interpolant ([%full](statement:fm-cfm)); for Gaussian interpolants it determines the score and conversely ([%full](statement:fm-score-velocity)).
+The 2-Wasserstein error of the generated law is at most $e^{\int L}$ times the square root of the excess training loss, where $L$ is the Lipschitz constant of the fitted field ([%full](statement:fm-w2)).

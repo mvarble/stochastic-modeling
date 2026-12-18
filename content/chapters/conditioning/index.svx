@@ -1,0 +1,180 @@
+---
+title: Conditioning a diffusion on its future
+---
+
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import * as harmonic from './statements/cd-harmonic.md';
+	import * as hTransform from './statements/cd-h-transform.md';
+	import * as conditioning from './statements/cd-conditioning.md';
+	import * as posterior from './statements/cd-posterior.md';
+	import * as bridge from './statements/cd-bridge.md';
+	import * as brownianBridge from './statements/cd-brownian-bridge.md';
+	import * as reciprocal from './statements/cd-reciprocal.md';
+</script>
+
+Suppose a diffusion is observed, not along its path, but through some information about its value at the final time: the value itself, or a noisy measurement of it.
+What is the law of the path given this information?
+The answer is again a diffusion, with the same noise and an extra drift, and the extra drift is the gradient of the logarithm of a function that solves the backward equation of [](chap:diffusions).
+This is Doob's *h-transform*.
+It appears three times in the rest of the book: in the Schrödinger bridges of [](chap:schrodinger-bridges), whose solutions are h-transforms of Brownian motion; in the guidance of diffusion models in [](chap:diffusion-models), which is conditioning of the generative process on a label or a measurement; and, through bridges, in the bridge matching of [](chap:couplings).
+
+The chapter uses the backward equation [%full](statement:df-backward) and Girsanov's theorem [%full](statement:cm-girsanov).
+Throughout, $\bfx$ is the solution of $\rmd \bfx_t = b_t(\bfx_t) \, \rmd t + \sigma_t(\bfx_t) \, \rmd \bfw_t$ on $[0, T]$ with coefficients satisfying [%full](statement:df-existence), $a \defeq \sigma \sigma^\T$, $L_t$ is its generator, and $\rmP$ its path law.
+
+# Doob's h-transform
+
+The functions that can serve as likelihood ratios along the path are those that make a martingale of the process.
+
+<Statement {...harmonic} />
+
+By [%full](statement:df-generator), if $h$ is space-time harmonic then $h(t, \bfx_t)$ is a local martingale on $[0, T)$, since its drift $(\partial_t + L_t) h$ vanishes.
+When it is a positive martingale, it can be used to reweight the law of the path, and the reweighted path is again a diffusion.
+
+<Statement {...hTransform} />
+
+<Proof>
+
+By Itô's formula and $(\partial_t + L_t) h = 0$, $\rmd h(t, \bfx_t) = \nabla h(t, \bfx_t)^\T \sigma_t(\bfx_t) \, \rmd \bfw_t$, and by Itô's formula for $\log h$,
+
+$$
+	\rmd \log h(t, \bfx_t) = \bfu_t \cdot \rmd \bfw_t - \frac{1}{2} \abs{\bfu_t}^2 \, \rmd t, \qquad \bfu_t \defeq \sigma_t(\bfx_t)^\T \nabla \log h(t, \bfx_t),
+$$
+
+where the second-order term of the logarithm has cancelled the drift.
+So on $[0, t]$, $t < T$,
+
+$$
+	\frac{h(t, \bfx_t)}{h(0, \bfx_0)} = \exp\Big( \int_0^t \bfu_s \cdot \rmd \bfw_s - \frac{1}{2} \int_0^t \abs{\bfu_s}^2 \, \rmd s \Big),
+$$
+
+the stochastic exponential of Girsanov's theorem, and $\bfu$ is bounded on $[0, t]$, so it is a martingale.
+The factor $h(0, \bfx_0) / \EE h(0, \bfx_0)$ is $\scrF_0$-measurable with mean one, and multiplying by it changes the law of $\bfx_0$ to the one stated without affecting the independence of the Brownian motion from $\scrF_0$.
+Girsanov's theorem then says that under $\rmQ$, $\tilde\bfw_s \defeq \bfw_s - \int_0^s \bfu_r \, \rmd r$ is a Brownian motion on $[0, t]$, and substituting $\rmd \bfw = \rmd \tilde\bfw + \bfu \, \rmd s$ into the equation for $\bfx$ gives [](eq:cd-h-sde), since $\sigma \bfu = a \nabla \log h$.
+Consistency of $\rmQ$ over $t$ follows from the martingale property.
+
+</Proof>
+
+The transformed equation is
+
+$$
+	\rmd \bfx_t = \big( b_t(\bfx_t) + a_t(\bfx_t) \nabla \log h(t, \bfx_t) \big) \rmd t + \sigma_t(\bfx_t) \, \rmd \tilde\bfw_t. @tag(cd-h-sde)
+$$
+
+The noise is unchanged, as it must be: reweighting by an absolutely continuous density cannot change the quadratic variation of the path.
+Only the drift changes, by $a \nabla \log h$, which pushes the process towards regions where $h$ is large.
+
+# Conditioning on the terminal value
+
+The most important space-time harmonic functions are conditional expectations of a function of the terminal value.
+By [%full](statement:df-backward), the function $h(t, x) \defeq P_{t, T} g(x)$, which is the conditional expectation of $g(\bfx_T)$ given $\bfx_t = x$, solves the backward equation whenever it is smooth enough, and it then has an interpretation: reweighting by $h$ is the same as reweighting the whole path by $g(\bfx_T)$.
+
+<Statement {...conditioning} />
+
+<Proof>
+
+By the Markov property, $\EE[g(\bfx_T) \mid \scrF_t] = h(t, \bfx_t)$.
+So the restriction of $\rmQ$ to $\scrF_t$ has density $h(t, \bfx_t) / \EE g(\bfx_T)$ with respect to $\rmP$, and $\EE g(\bfx_T) = \EE h(0, \bfx_0)$.
+This is the reweighting of [%full](statement:cd-h-transform), whose hypotheses hold by assumption, with $h$ space-time harmonic by [%full](statement:df-backward).
+
+</Proof>
+
+Reweighting the law of a path by a function of an observation is Bayes' formula.
+Suppose an observation $\bfy$ is made of the terminal value, with a likelihood $p_{\bfy \mid \bfx_T}(y \mid x)$, and is conditionally independent of the rest of the path given $\bfx_T$.
+The conditional law of the path given $\bfy = y$ has density proportional to $p_{\bfy \mid \bfx_T}(y \mid \bfx_T)$ with respect to the prior path law $\rmP$, which is a reweighting of the kind just considered.
+
+<Statement {...posterior} />
+
+<Proof>
+
+By Bayes' formula on path space, a version of the conditional law of the path given $\bfy = y$ is $g(\bfx_T) \rmP / \EE g(\bfx_T)$ with $g \defeq p_{\bfy \mid \bfx_T}(y \mid \cdot)$, for $\mu_{\bfy}$-almost every $y$.
+The function $h$ of [%full](statement:cd-conditioning) is then $\EE[p_{\bfy \mid \bfx_T}(y \mid \bfx_T) \mid \bfx_t = x]$, which is a version of the conditional density of $\bfy$ given $\bfx_t$ by the conditional independence and Fubini's theorem.
+
+</Proof>
+
+The extra drift is $a_t \nabla_x \log p_{\bfy \mid \bfx_t}(y \mid x)$.
+It is the gradient of the log-likelihood of the observation, not given the terminal value, which is what the model specifies, but given the *current* value, which requires propagating the likelihood backwards through the dynamics.
+This propagation is the backward equation, and computing it is the whole difficulty of conditioning; in [](chap:diffusion-models), where the same formula conditions a diffusion model on a label, it is approximated or learned.
+
+# Bridges
+
+Conditioning on the terminal value exactly is the limit of conditioning on a noisy measurement of it as the noise vanishes.
+When the diffusion has a transition density, the limit can be taken directly.
+
+<Statement {...bridge} />
+
+The bridge drift $a \nabla_x \log p_{T \mid t}(y \mid x)$ blows up as $t \uparrow T$, because the transition density concentrates at $x$; this is what forces the path to arrive at $y$.
+That is why the hypotheses of the h-transform are imposed only on $[0, t]$ for $t < T$.
+For Brownian motion everything is explicit.
+
+<Statement {...brownianBridge} />
+
+<Proof>
+
+The transition density of Brownian motion is $p_{T \mid t}(y \mid x) = \varphi(y; x, (T - t) I)$, so $\nabla_x \log p_{T \mid t}(y \mid x) = (y - x) / (T - t)$, and $a = I$.
+The equation [](eq:cd-bb-sde) is linear, with $A(t) = -I / (T - t)$ and $c(t) = y / (T - t)$, and its fundamental matrix is $\Phi(t, s) = \frac{T - t}{T - s} I$.
+By [%full](statement:df-linear), started from $x$ at time $0$, the mean is
+
+$$
+	\frac{T - t}{T} x + \int_0^t \frac{T - t}{T - r} \cdot \frac{y}{T - r} \, \rmd r = \frac{T - t}{T} x + \frac{t}{T} y,
+$$
+
+and the covariance is $\int_0^t \big(\frac{T - t}{T - r}\big)^2 \rmd r \, I = \frac{t (T - t)}{T} I$.
+The process $x + \frac{t}{T} (y - x) + \bfw_t - \frac{t}{T} \bfw_T$ is Gaussian with the same mean and with covariance $\big(s \wedge t - \frac{s t}{T}\big) I$ between times $s$ and $t$, which is also the covariance of the solution of [](eq:cd-bb-sde), again by [%full](statement:df-linear); Gaussian processes with the same mean and covariance have the same law.
+
+</Proof>
+
+The Brownian bridge in the form
+
+$$
+	\rmd \bfx_t = \frac{y - \bfx_t}{T - t} \, \rmd t + \rmd \bfw_t @tag(cd-bb-sde)
+$$
+
+says that the bridge aims at $y$ with the velocity that would take it there in the remaining time, while the noise keeps it from arriving early.
+Its marginal at time $t$ is the linear interpolation $\frac{T - t}{T} x + \frac{t}{T} y$ plus Gaussian noise of variance $t (T - t) / T$, which vanishes at both ends.
+The interpolants of [](chap:flow-matching) and [](chap:couplings) are built on exactly this picture.
+
+# Mixtures of bridges
+
+Every path law is a mixture of its bridges, weighted by the joint law of the endpoints.
+This simple fact, a disintegration, has a useful converse: replacing the weighting by another law of the endpoints, while keeping the bridges, changes the relative entropy by exactly the change in the endpoint law.
+
+<Statement {...reciprocal} />
+
+<Proof>
+
+1. Path space is Polish, so the regular conditional law of the path given $(\bfx_0, \bfx_T)$ exists, and the disintegration is its defining property.
+2. Under $\rmQ$ the endpoints have law $\pi$ by construction, and the conditional law of the path given them is $\rmP^{x y}$.
+   The chain rule of [%full](statement:pr-kl-props), applied to the path disintegrated over its endpoints, gives $\KL(\rmQ \mid \rmP) = \KL(\pi \mid \pi_{\rmP}) + \int \KL(\rmP^{x y} \mid \rmP^{x y}) \, \pi(\rmd x, \rmd y)$, and the last integral vanishes.
+3. If $\rmQ = f(\bfx_0) g(\bfx_T) \rmP$, then for bounded measurable $F$ of the path and $\phi$ of the endpoints,
+
+   $$
+   	\EE^{\rmQ}\big[F \, \phi(\bfx_0, \bfx_T)\big] = \EE\big[ f(\bfx_0) g(\bfx_T) \phi(\bfx_0, \bfx_T) \, \EE[F \mid \bfx_0, \bfx_T] \big],
+   $$
+
+   so $\EE[F \mid \bfx_0, \bfx_T]$ is also the conditional expectation under $\rmQ$: the bridges are unchanged.
+
+</Proof>
+
+Part 3 applies to every reweighting of [%full](statement:cd-conditioning), and to reweightings of the initial law as well: conditioning a diffusion on its endpoints changes how the endpoints are distributed but not how the path travels between given endpoints.
+Part 2 is the reduction at the heart of [](chap:schrodinger-bridges): among path laws with given bridges, relative entropy to $\rmP$ is relative entropy between endpoint laws, so a problem over path laws becomes a problem over couplings.
+
+<History title="Doob's conditioned Brownian motion">
+
+Doob introduced the transformation in 1957 [](cite:doob1957), in a study of the boundary behaviour of harmonic functions.
+A positive harmonic function $h$ on a domain defines a new process, Brownian motion “conditioned” to leave the domain at the boundary point that $h$ singles out, and the limits of quotients of harmonic functions along its paths are the boundary values Doob was after.
+The name *h-transform* comes from this setting, in which $h$ is genuinely harmonic.
+Schrödinger's question of 1931 [](cite:schrodinger1931) about the most likely evolution of a cloud of diffusing particles between two observed configurations, taken up in [](chap:schrodinger-bridges), had led him to the same structure a quarter-century earlier, without the probabilistic language in which it is now stated.
+
+</History>
+
+# Summary
+
+A positive space-time harmonic function $h$ ([%full](statement:cd-harmonic)) defines a reweighting of the path law under which the process is again a diffusion, with the same noise and with the extra drift $a \nabla \log h$ ([%full](statement:cd-h-transform)).
+Reweighting the path by $g(\bfx_T)$ is the h-transform with $h(t, x) = \EE[g(\bfx_T) \mid \bfx_t = x]$ ([%full](statement:cd-conditioning)); with $g$ a likelihood, this is the conditional law of the path given an observation of its terminal value, and the extra drift is the gradient of the log-likelihood of the observation given the current value ([%full](statement:cd-posterior)).
+Conditioning on the terminal value itself gives bridges ([%full](statement:cd-bridge)), which for Brownian motion are explicit Gaussian processes whose marginals interpolate linearly between the endpoints ([%full](statement:cd-brownian-bridge)).
+Every path law is the mixture of its bridges over the law of its endpoints, and changing that law while keeping the bridges changes the relative entropy by the relative entropy between endpoint laws ([%full](statement:cd-reciprocal)).
+This ends Part I.
+Part II turns from diffusions to the deterministic motion of laws.

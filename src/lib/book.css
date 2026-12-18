@@ -1,0 +1,168 @@
+/* What the book adds to mesearch's look: section and chapter numbers, and the
+ * front page with its table of contents. */
+
+.secnum,
+.chapnum {
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+	margin-right: 0.45em;
+	font-weight: 600;
+}
+
+.toc .num,
+nav .num {
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+	margin-right: 0.35em;
+}
+
+.book-front {
+	max-width: 46rem;
+	margin: 0 auto;
+	padding: 4rem 1.5rem 6rem;
+}
+
+.book-front > header {
+	margin-bottom: 2.5rem;
+}
+
+.book-front h1 {
+	font: 700 2.6rem / 1.1 var(--font-body);
+	margin: 0 0 0.4rem;
+	color: var(--ink);
+}
+
+.book-front .subtitle {
+	font: 400 1.25rem / 1.4 var(--font-body);
+	color: var(--ink-soft);
+	margin: 0;
+}
+
+.book-front .author {
+	font: 500 0.95rem / 1.4 var(--font-ui);
+	color: var(--muted);
+	margin-top: 0.75rem;
+}
+
+.contents {
+	margin-top: 3.5rem;
+	font-family: var(--font-body);
+}
+
+.contents h2 {
+	font: 650 1.6rem / 1.2 var(--font-body);
+	border-bottom: 1px solid var(--rule);
+	padding-bottom: 0.4rem;
+}
+
+.contents h3 {
+	font: 600 0.8rem / 1.2 var(--font-ui);
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--muted);
+	margin: 2rem 0 0.75rem;
+}
+
+.contents ol {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+
+.contents a {
+	color: var(--ink);
+	text-decoration: none;
+}
+
+.contents a:hover {
+	color: var(--accent);
+}
+
+.contents .chapter {
+	margin: 0 0 1rem;
+}
+
+.contents .chapter > a {
+	font-weight: 600;
+	font-size: 1.08rem;
+}
+
+.contents .sections {
+	margin: 0.3rem 0 0 1.6rem;
+	font-size: 0.95rem;
+	columns: 1;
+}
+
+.contents .sections li {
+	margin: 0.12rem 0;
+}
+
+.contents .sections a {
+	color: var(--ink-soft);
+}
+
+/* A plot or a figure inside the prose. */
+.figure {
+	margin: 2rem 0;
+	padding: 1rem;
+	border: 1px solid var(--rule);
+	border-radius: 8px;
+	background: var(--paper-raised);
+	font-family: var(--font-ui);
+	font-size: 0.85rem;
+}
+
+.figure .caption {
+	color: var(--muted);
+	margin-top: 0.75rem;
+	line-height: 1.45;
+}
+
+.figure .controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.5rem;
+	margin-top: 0.75rem;
+	color: var(--ink-soft);
+}
+
+.figure .controls label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.figure > svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+.front-references { margin-top: 4rem; }
+.figure .readout { margin: 0.6rem 0 0; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+/* A historical aside: set off from the argument, never part of it. */
+.history {
+	margin: 2rem 0;
+	padding: 0.9rem 1.2rem;
+	border-left: 3px solid var(--series-3);
+	background: var(--paper-raised);
+	border-radius: 0 6px 6px 0;
+	color: var(--ink-soft);
+}
+
+.history .history-label {
+	font: 600 0.78rem / 1.2 var(--font-ui);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--muted);
+	margin: 0 0 0.5rem;
+}
+
+.history > :last-child {
+	margin-bottom: 0;
+}
+
+.figure .controls select,
+.figure .controls button {
+	font: inherit;
+}

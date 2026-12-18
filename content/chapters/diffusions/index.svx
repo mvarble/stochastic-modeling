@@ -1,0 +1,222 @@
+---
+title: Diffusions and their equations
+---
+
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import OUPlot from './OUPlot.svelte';
+	import * as sde from './statements/df-sde.md';
+	import * as existence from './statements/df-existence.md';
+	import * as generator from './statements/df-generator.md';
+	import * as backward from './statements/df-backward.md';
+	import * as forward from './statements/df-fokker-planck.md';
+	import * as uniqueness from './statements/df-fp-uniqueness.md';
+	import * as linear from './statements/df-linear.md';
+	import * as ou from './statements/df-ou.md';
+	import * as smoothing from './statements/df-smoothing.md';
+</script>
+
+A diffusion is the solution of a stochastic differential equation, and every generative model in this book is built from one, or from its deterministic limit.
+This chapter recalls the facts about diffusions that the book uses, in its notation.
+They are of two kinds.
+The first is that a stochastic differential equation specifies a Markov process whose generator is a second-order differential operator, so that expectations of functions of the solution satisfy a backward parabolic equation and its marginal laws satisfy a forward one, the Fokker–Planck equation.
+The second is that linear equations can be solved explicitly, with Gaussian transition laws.
+The Ornstein–Uhlenbeck process, the linear equation that forgets its initial value and relaxes to a standard Gaussian, is the noising process of every diffusion model, and the chapter computes everything about it that later chapters need.
+
+The chapter uses [](chap:processes) and the stochastic calculus of Karatzas and Shreve [Chapters 3 and 5](cite:karatzas1991): Itô's formula, and existence, uniqueness and the Markov property for strong solutions.
+None of it is proved again.
+What is proved is what is used later in a specific form: the forward and backward equations, and the explicit laws of linear equations.
+
+# Stochastic differential equations
+
+<Statement {...sde} />
+
+The matrix $a \defeq \sigma \sigma^\T$ is the *diffusion matrix*.
+It, and not $\sigma$, determines the law of the solution: two coefficients with the same $\sigma \sigma^\T$ give solutions with the same law, possibly driven by different Brownian motions.
+In much of the book the noise is *isotropic and state-independent*, $\sigma_t(x) = g(t) I$ with a scalar $g$, so that $a_t = g(t)^2 I$.
+
+<Statement {...existence} />
+
+The hypotheses are far from necessary, and in the book they serve only to make statements clean.
+Several drifts used later (the score of a law with compact support, the drift of a bridge near its endpoint) are not globally Lipschitz, and then the statement is applied on subintervals, or replaced by its local version with a non-explosion argument; the text says so where this happens.
+
+# The generator and the backward equation
+
+The generator of [%full](statement:pr-generator) becomes, for a diffusion, a differential operator.
+
+<Statement {...generator} />
+
+<Proof>
+
+Itô's formula applied to $f(t, \bfx_t)$ gives
+
+$$
+	f(t, \bfx_t) = f(0, \bfx_0) + \int_0^t (\partial_s + L_s) f(s, \bfx_s) \, \rmd s + \int_0^t \nabla f(s, \bfx_s)^\T \sigma_s(\bfx_s) \, \rmd \bfw_s.
+$$
+
+The integrand of the stochastic integral vanishes outside the compact support of $f$ and is bounded on it, because $\sigma$ is continuous, so the stochastic integral is a martingale.
+For the generator, take $f$ independent of time, take expectations given $\bfx_s = x$, divide by $t - s$, and let $t \downarrow s$; the integrand $L_r f(\bfx_r)$ is bounded and right-continuous at $r = s$ because the paths are continuous.
+
+</Proof>
+
+The operator $L_t$ is the *generator* of the diffusion.
+The first-order part is transport along the drift and the second-order part is spreading at the rate given by the diffusion matrix; for Brownian motion, $L = \frac{1}{2} \Delta$.
+That a second-order operator appears is the content of Itô's formula, and it is the reason that diffusions, unlike flows of vector fields, smooth their laws.
+
+Conditional expectations of a function of the terminal value satisfy a terminal-value problem.
+
+<Statement {...backward} />
+
+<Proof>
+
+By Itô's formula, as in the previous proof, and the equation for $u$,
+
+$$
+	u(s, \bfx_s) = u(t, \bfx_t) + \int_t^s \nabla u(r, \bfx_r)^\T \sigma_r(\bfx_r) \, \rmd \bfw_r, \qquad t \le s \le T.
+$$
+
+The integrand is bounded on $[t, s]$ for $s < T$, so the integral is a martingale there, and letting $s \uparrow T$ with bounded convergence gives
+
+$$
+	u(t, \bfx_t) = \EE[u(T, \bfx_T) \mid \scrF_t] = \EE[g(\bfx_T) \mid \scrF_t].
+$$
+
+Since $u(t, \bfx_t)$ is a function of $\bfx_t$, it is also the conditional expectation given $\bfx_t$, and by the Markov property it is $P_{t, T} g(\bfx_t)$.
+For the deterministic statement, start the equation at time $t$ from the point $x$.
+
+</Proof>
+
+The equation runs backwards in time from a terminal condition, hence its name.
+In the language of [](chap:processes), $u(t, \cdot) = P_{t, T} g$, and the equation is the infinitesimal form of the Chapman–Kolmogorov equations in the first variable.
+[](chap:conditioning) uses it to describe the effect of conditioning on the future, with $g$ a likelihood.
+
+# The forward equation
+
+The marginal laws $\mu_t \defeq \mu_{\bfx_t}$ satisfy the adjoint equation.
+Its weak form needs no regularity of $\mu_t$ at all.
+
+<Statement {...forward} />
+
+<Proof>
+
+Take expectations in the identity of the proof of [%full](statement:df-generator), with $f$ independent of time.
+The stochastic integral has expectation zero, so
+
+$$
+	\int f \, \rmd \mu_t - \int f \, \rmd \mu_s = \int_s^t \int L_r f \, \rmd \mu_r \, \rmd r
+$$
+
+by Fubini's theorem, justified because $L_r f$ is bounded, being continuous with compact support.
+This is the weak form.
+If $\mu_t$ has a density $p_t$ with the stated regularity, integrate by parts twice in $\int L_t f \, p_t \, \rmd x$, which moves the derivatives from $f$ onto $b_t p_t$ and $a_t p_t$ with no boundary terms since $f$ has compact support.
+Then $\int f \, (\partial_t p_t - L_t^\ast p_t) \, \rmd x = 0$ for every $f \in C_c^\infty$, and the integrand is continuous.
+
+</Proof>
+
+The forward equation is a conservation law: the right-hand side of the Fokker–Planck equation is a divergence, so the total mass is constant, and it has two parts.
+The first, $-\divg(b_t p_t)$, transports the density along the drift.
+The second spreads it, and for isotropic noise $a_t = g(t)^2 I$ it is $\frac{1}{2} g(t)^2 \Delta p_t$, the heat equation.
+When $a$ does not depend on $x$ the second part can be rewritten as a transport too, since $\frac{1}{2} a_t \nabla p_t = \frac{1}{2} p_t \, a_t \nabla \log p_t$ where $p_t > 0$; [](chap:continuity-equation) draws the consequences of this rewriting.
+
+A weak solution need not be the law of the diffusion unless solutions are unique, and uniqueness for the forward equation is more delicate than for the stochastic equation.
+The book uses it only in the following form.
+
+<Statement {...uniqueness} />
+
+<History title="Fokker, Planck and Kolmogorov">
+
+The forward equation was written down by physicists before it had a probabilistic meaning.
+Adriaan Fokker in 1914 and Max Planck in 1917 derived it for the distribution of a quantity driven by many small random impulses, in Fokker's case the orientation of rotating dipoles in a radiation field.
+Kolmogorov's paper of 1931 [](cite:kolmogorov1931) gave both equations, forward and backward, for general continuous Markov processes, from the Chapman–Kolmogorov equations and assumptions on the first two moments of the increments over short times, and this is why the literature speaks of “Kolmogorov's forward and backward equations”.
+Itô's construction of the stochastic integral in 1944 then made it possible to describe the paths themselves, and not only their laws, by a differential equation.
+
+</History>
+
+# Linear equations and the Ornstein–Uhlenbeck process
+
+When the drift is affine and the noise does not depend on the state, the equation can be solved explicitly, and the solution is Gaussian.
+
+<Statement {...linear} />
+
+<Proof>
+
+Itô's formula applied to $\Phi(t, s)^\inv \bfx_t$ for $t \ge s$, using $\partial_t \Phi(t, s)^\inv = -\Phi(t, s)^\inv A(t)$, gives
+
+$$
+	\rmd\big(\Phi(t, s)^\inv \bfx_t\big) = \Phi(t, s)^\inv c(t) \, \rmd t + \Phi(t, s)^\inv \Sigma(t) \, \rmd \bfw_t,
+$$
+
+which integrates to [](eq:df-linear-solution).
+The stochastic integral there has a deterministic integrand, so it is a centred Gaussian vector, independent of $\scrF_s$, with covariance given by the Itô isometry.
+This identifies the conditional law of $\bfx_t$ given $\scrF_s$.
+The differential equations follow by differentiating the expressions for the mean and covariance, or by taking expectations in Itô's formula for $\bfx_t$ and $\bfx_t \bfx_t^\T$.
+
+</Proof>
+
+The solution formula is
+
+$$
+	\bfx_t = \Phi(t, s) \bfx_s + \int_s^t \Phi(t, r) c(r) \, \rmd r + \int_s^t \Phi(t, r) \Sigma(r) \, \rmd \bfw_r. @tag(df-linear-solution)
+$$
+
+The most important linear equation for the book has $A = -\theta I$, $c = 0$ and a noise level chosen so that the standard Gaussian is invariant.
+
+<Statement {...ou} />
+
+<Proof>
+
+Apply [%full](statement:df-linear) with $A = -\theta I$, $c = 0$ and $\Sigma = \sqrt{2 \theta} I$.
+Then $\Phi(t, s) = e^{-\theta (t - s)} I$ and the conditional covariance is $\int_0^t e^{-2 \theta r} \, 2 \theta \, \rmd r \, I = (1 - e^{-2 \theta t}) I$.
+If $\bfx_0 \sim \calN(0, I)$ then $\bfx_t$ has mean zero and covariance $e^{-2 \theta t} I + (1 - e^{-2 \theta t}) I = I$.
+
+</Proof>
+
+The parametrisation is the one used throughout the book.
+It writes the process as a time change of the standard one, $\theta = 1$, run at speed $\theta$.
+The equation in distribution says that at time $t$ the initial value has been shrunk by the factor $\alpha_t \defeq e^{-\theta t}$ and a Gaussian of variance $\beta_t^2 \defeq 1 - \alpha_t^2$ added, so that the total variance of a standardised initial value is preserved: in the literature on diffusion models this is the *variance-preserving* noising.
+As $t \to \infty$ the initial value is forgotten, and the law converges to $\calN(0, I)$; [](chap:langevin) shows that the convergence is exponential in relative entropy.
+Because the transition law is Gaussian whatever the initial law, the marginal laws inherit all the regularity of the Gaussian.
+
+<Statement {...smoothing} />
+
+<Proof>
+
+Conditionally on $\bfx_0$, $\bfx_t$ is $\calN(\alpha_t \bfx_0, \beta_t^2 I)$, so its law is the integral in [](eq:df-ou-density).
+Differentiation under the integral is justified by dominated convergence, because every derivative of $\varphi(x; \alpha_t y, \beta_t^2 I)$ in $x$ is bounded by a polynomial in $\abs{x - \alpha_t y}$ times the Gaussian, uniformly for $x$ in compact sets.
+The density is positive because the Gaussian is.
+The Fokker–Planck equation holds because the transition density $\varphi(x; \alpha_t y, \beta_t^2 I)$ satisfies it in $(t, x)$ for each $y$, which is a direct computation, and integration in $y$ commutes with the derivatives.
+
+</Proof>
+
+The density of the marginal is
+
+$$
+	p_t(x) = \int \varphi(x; \alpha_t y, \beta_t^2 I) \, \mu_0(\rmd y). @tag(df-ou-density)
+$$
+
+The data law $\mu_0$ in a generative problem is often singular: images concentrate near a set of low dimension, and an empirical law is a finite sum of point masses.
+The proposition says that after any positive time of noising, the law is smooth and everywhere positive, so that its logarithm and the gradient of its logarithm exist everywhere.
+The diffusion models of Part III exploit exactly this.
+When $\mu_0$ is a mixture of Gaussians, so is every $\mu_t$, with each component shrunk towards the origin and widened, and every quantity that later chapters need is explicit.
+The figure shows the book's running example, a mixture of three Gaussians on the line.
+
+<OUPlot>
+
+The Ornstein–Uhlenbeck process $\rmd \bfx_t = -\theta \bfx_t \, \rmd t + \sqrt{2 \theta} \, \rmd \bfw_t$ started from a mixture of three Gaussians, the law used in the figures of the rest of the book.
+The shading in the left panel is the density $p_t$ of [](eq:df-ou-density), with time running to the right, and the curves are sample paths, simulated from the exact Gaussian transitions of [%full](statement:df-ou).
+The right panel shows the density at the selected time (shaded) against the standard Gaussian (dashed), and the readout gives the relative entropy between them, computed by quadrature.
+The three modes merge and the law relaxes to the standard Gaussian; doubling $\theta$ halves the time this takes, since the process is a time change of the one with $\theta = 1$.
+
+</OUPlot>
+
+# Summary
+
+A stochastic differential equation with Lipschitz coefficients has a unique strong solution, which is a Markov process ([%full](statement:df-sde), [%full](statement:df-existence)).
+Its generator is the second-order operator $L_t f = b_t \cdot \nabla f + \frac{1}{2} \tr(a_t \nabla^2 f)$, with $a = \sigma \sigma^\T$ ([%full](statement:df-generator)).
+Conditional expectations of a function of the terminal value solve the backward equation $\partial_t u + L_t u = 0$ ([%full](statement:df-backward)), and the marginal laws solve the forward, Fokker–Planck, equation $\partial_t p_t = L_t^\ast p_t$ ([%full](statement:df-fokker-planck)), whose solutions are unique under bounded Lipschitz coefficients ([%full](statement:df-fp-uniqueness)).
+
+Linear equations have Gaussian transition laws with explicit mean and covariance ([%full](statement:df-linear)).
+The Ornstein–Uhlenbeck process shrinks its initial value by $\alpha_t = e^{-\theta t}$ and adds independent Gaussian noise of variance $\beta_t^2 = 1 - \alpha_t^2$; it leaves $\calN(0, I)$ invariant ([%full](statement:df-ou)), and its marginal laws are smooth and positive for every initial law ([%full](statement:df-smoothing)).
+The next chapter compares the laws of two diffusions on path space.

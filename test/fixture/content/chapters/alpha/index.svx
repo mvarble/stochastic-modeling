@@ -1,0 +1,48 @@
+---
+title: Alpha
+---
+
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import * as thm from './statements/thm.md';
+</script>
+
+An introduction with no numbered items.
+
+# First section
+
+$$
+	a = b @tag(first)
+$$
+
+<Statement {...thm} />
+
+<Proof>
+
+Obvious.
+
+</Proof>
+
+## A subsection
+
+$$
+	c = d @tag(second)
+$$
+
+Braces $p_{\bfx \mid \bfy}(x \mid y)$ and $a < b$, $\{x : f(x) > 0\}$, and
+
+$$
+	\begin{aligned}
+		\mu_{\bfx}(\rmd x) &= p_{\bfx}(x) \, \rmd x \\
+		\left\{ y < 3 \right\}
+	\end{aligned}
+$$
+
+# Second section
+
+$$
+	e = f @tag(third)
+$$
+
+See [](eq:first), [%full](statement:thm), [](sec:second-section), [](chap:beta), [](eq:fourth), [Theorem 1](cite:barfoot2024).

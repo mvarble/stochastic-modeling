@@ -1,0 +1,25 @@
+{
+	"name": "stochastic-modeling",
+	"private": true,
+	"version": "0.1.0",
+	"description": "A textbook on stochastic processes for generative modeling, built with the mesearch packages.",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "node scripts/build.js",
+		"preview": "vite preview",
+		"lint:notation": "node scripts/lint-notation.js",
+		"test:preset": "node scripts/test-preset.js"
+	},
+	"devDependencies": {
+		"@mvarble/mesearch-cms": "^0.4.2",
+		"@mvarble/mesearch-markdown": "^0.2.0",
+		"@mvarble/mesearch-ui": "^0.2.1",
+		"@sveltejs/adapter-static": "^3.0.10",
+		"@sveltejs/kit": "^2.70.3",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"katex": "^0.18.4",
+		"svelte": "^5.57.1",
+		"vite": "^8.3.2"
+	}
+}

@@ -1,0 +1,157 @@
+---
+title: Relative entropy between diffusions
+---
+
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import * as girsanov from './statements/cm-girsanov.md';
+	import * as pathKl from './statements/cm-path-kl.md';
+	import * as marginalKl from './statements/cm-marginal-kl.md';
+	import * as contraction from './statements/cm-contraction.md';
+	import * as constantDrift from './statements/cm-constant-drift.md';
+	import * as gaussianMeans from './statements/cm-gaussian-means.md';
+</script>
+
+Every error bound for a diffusion model in this book has the same shape.
+Two diffusions with the same noise and different drifts are compared, the relative entropy between their laws on path space is computed, and the data-processing inequality of [%full](statement:pr-kl-props) passes the bound down to their laws at a single time.
+This chapter proves the computation.
+It rests on Girsanov's theorem, which is assumed, and adds to it what is specific to the comparison of two diffusions: the formula for the relative entropy, and its consequences.
+
+The result is short to state.
+If two diffusions have the same diffusion coefficient $\sigma$ and drifts that differ by $\sigma u$, the relative entropy between their path laws is the relative entropy between their initial laws plus half the expected integral of $\abs{u}^2$ along the first.
+The chapter uses [](chap:processes) and [](chap:diffusions).
+
+# Girsanov's theorem
+
+Girsanov's theorem describes what becomes of a Brownian motion under an equivalent change of probability whose density is a stochastic exponential.
+It is recalled here in the form used.
+
+<Statement {...girsanov} />
+
+Novikov's condition is the usual sufficient condition for the stochastic exponential to be a martingale rather than only a local martingale; it holds trivially when $\bfu$ is bounded, which is the case used in this chapter.
+The theorem says that a drift can be added to or removed from a Brownian motion by reweighting the paths, and that the weight is explicit.
+Since the solution of a stochastic differential equation is a functional of its driving Brownian motion, it follows that the laws of two diffusions that differ only in their drift are related by the same kind of weight.
+
+# The relative entropy between two path laws
+
+<Statement {...pathKl} />
+
+<Proof>
+
+Suppose first that the two initial laws coincide, and let $\bfx$ be the solution of the first equation, driven by a Brownian motion $\bfw$ on $(\Omega, \scrF, \rmP)$, with $\bfx_0 \sim \mu_0$.
+Put $\bfu_t \defeq u_t(\bfx_t)$, which is bounded and progressively measurable, and
+
+$$
+	\bfz_T \defeq \exp\Big( -\int_0^T \bfu_t \cdot \rmd \bfw_t - \frac{1}{2} \int_0^T \abs{\bfu_t}^2 \, \rmd t \Big).
+$$
+
+By [%full](statement:cm-girsanov) with integrand $-\bfu$, under $\rmQ \defeq \bfz_T \rmP$ the process $\tilde\bfw_t \defeq \bfw_t + \int_0^t \bfu_s \, \rmd s$ is a Brownian motion, and
+
+$$
+	\rmd \bfx_t = b^1_t(\bfx_t) \, \rmd t + \sigma_t(\bfx_t) \big( \rmd \tilde\bfw_t - \bfu_t \, \rmd t \big) = b^2_t(\bfx_t) \, \rmd t + \sigma_t(\bfx_t) \, \rmd \tilde\bfw_t.
+$$
+
+So under $\rmQ$, $\bfx$ is a solution of the second equation.
+Its initial law is still $\mu_0$, because $\EE[\bfz_T \mid \scrF_0] = 1$, so $\rmQ$ and $\rmP$ agree on $\scrF_0$.
+By uniqueness in law for Lipschitz coefficients, the law of $\bfx$ under $\rmQ$ is $\rmP^2$, and under $\rmP$ it is $\rmP^1$.
+
+Relative entropy on $\scrF_T$ is computed from the density $\rmd \rmP / \rmd \rmQ = \bfz_T^\inv$:
+
+$$
+	\KL(\rmP \mid \rmQ) = \EE\Big[ \int_0^T \bfu_t \cdot \rmd \bfw_t + \frac{1}{2} \int_0^T \abs{\bfu_t}^2 \, \rmd t \Big] = \frac{1}{2} \EE \int_0^T \abs{u_t(\bfx_t)}^2 \, \rmd t,
+$$
+
+because the stochastic integral of a bounded integrand has expectation zero under $\rmP$.
+The path laws are the images of $\rmP$ and $\rmQ$ under the measurable map $\bfx : \Omega \to \Path([0, T]; \bbR^d)$, so the data-processing inequality gives $\KL(\rmP^1 \mid \rmP^2) \le \KL(\rmP \mid \rmQ)$.
+If $\sigma_t(x)$ is invertible, the Brownian motion is recovered from the path, $\bfw_t = \int_0^t \sigma_s(\bfx_s)^\inv \big(\rmd \bfx_s - b^1_s(\bfx_s) \, \rmd s\big)$, so $\bfz_T$ is a measurable function of the path, $\bfz_T = \zeta(\bfx)$, and $\zeta$ is a version of $\rmd \rmP^2 / \rmd \rmP^1$; then the two relative entropies are equal.
+
+For different initial laws, apply the chain rule of [%full](statement:pr-kl-props) to the path, disintegrated with respect to its value at time $0$.
+The conditional path laws given $\bfx_0 = x$ are the laws of the solutions started at $x$, and the case just proved, with $\mu_0$ a point mass, bounds the relative entropy between them by $\frac{1}{2} \EE^1\big[ \int_0^T \abs{u_t(\bfx_t)}^2 \, \rmd t \bigm\vert \bfx_0 = x \big]$, with equality when $\sigma$ is invertible.
+Integrating against $\mu^1_0(\rmd x)$ gives the result.
+
+</Proof>
+
+Three features of the formula are used repeatedly.
+First, the expectation is under the *first* law: relative entropy is not symmetric, and the drift error is weighted by where the first process goes.
+In [](chap:diffusion-models) the first process is the time reversal of the data-noising process, and the expectation is therefore over noised data, which is where the learned drift was trained.
+Second, the formula involves the drifts only through $\sigma^\inv (b^1 - b^2)$: an error in the drift costs less where the noise is larger.
+Third, and essential, the two diffusions must have the *same* diffusion coefficient.
+Laws of diffusions with different diffusion matrices are in general mutually singular on path space, because the quadratic variation of the path, $\int_0^t a_s(\bfx_s) \, \rmd s$, is a measurable function of the path that differs between them.
+
+The boundedness of $u$ is far from necessary.
+It can be relaxed by localisation, at the cost of verifying that the right-hand side is finite and that the processes do not explode; Chen and coauthors carry this out for the drifts of diffusion models [](cite:chen2023).
+In this book the bounded case is stated, and the text says where it is applied beyond it.
+
+The data-processing inequality turns the path formula into a bound at each time.
+
+<Statement {...marginalKl} />
+
+<Proof>
+
+Evaluation at time $t$ is a measurable map of the path, and the path law on $[0, t]$ is an image of that on $[0, T]$; apply [%full](statement:pr-kl-props) and then [%full](statement:cm-path-kl) on $[0, t]$.
+
+</Proof>
+
+The bound is usually far from tight, because it pays for all the information in the path and only the endpoint is wanted.
+But it requires no knowledge of the marginal laws themselves, and it is linear in the squared error of the drift, which is what a regression controls.
+
+When the drifts coincide, the bound says that a Markov process cannot increase the relative entropy between two initial laws.
+
+<Statement {...contraction} />
+
+<Proof>
+
+With $b^1 = b^2$, $u = 0$, and [%full](statement:cm-marginal-kl) gives $\KL(\mu^1_t \mid \mu^2_t) \le \KL(\mu^1_0 \mid \mu^2_0)$ for every $t$.
+Applying it again on $[s, t]$, with initial laws $\mu^1_s$ and $\mu^2_s$, gives monotonicity.
+
+</Proof>
+
+With $\mu^2_0$ an invariant law, the corollary says that relative entropy to equilibrium never increases.
+[](chap:langevin) shows that it decreases at an exponential rate under a functional inequality.
+
+# Two examples
+
+The simplest case is a constant drift.
+
+<Statement {...constantDrift} />
+
+<Proof>
+
+Apply [%full](statement:cm-path-kl) with $b^1 = c$, $b^2 = 0$, $\sigma = I$ and $u = c$; the identity matrix is invertible, so the formula is an equality.
+For the marginals, the two laws at time $T$ are $\calN(c T, T I)$ and $\calN(0, T I)$.
+
+</Proof>
+
+Relative entropy on path space grows linearly in $T$, while that between the marginals is the same, $\abs{c}^2 T / 2$, in this example.
+In general the marginal one is smaller, and the next example shows how much smaller it can be.
+
+<Statement {...gaussianMeans} />
+
+<Proof>
+
+The relative entropy between Gaussians with a common covariance $\Sigma$ and means $m_1$, $m_2$ is $\frac{1}{2} (m_1 - m_2)^\T \Sigma^\inv (m_1 - m_2)$, which is a direct computation from the densities.
+Both marginals have covariance $(1 - e^{-2 \theta t}) I$ by [%full](statement:df-ou), and their means are $e^{-\theta t} m_1$ and $e^{-\theta t} m_2$.
+The path laws are mutually singular because the event $\{\bfx_0 = m_1\}$, which is measurable on path space, has probability one under the first and zero under the second when $m_1 \ne m_2$.
+
+</Proof>
+
+The marginal relative entropy decays like $e^{-2 \theta t} / (1 - e^{-2 \theta t})$, so it is infinite at time $0$ and tends to zero, exponentially fast, as $t \to \infty$.
+This is the mechanism that makes the noising process of a diffusion model useful: it makes very different initial laws indistinguishable at the final time, so that starting the reverse process from the reference law instead of the true noised data law costs little.
+
+<History title="Cameron, Martin and Girsanov">
+
+The first change-of-measure formula for Brownian motion is that of Cameron and Martin [](cite:cameron1944), who showed in 1944 that translating Wiener measure by a deterministic path $h$ with square-integrable derivative gives an equivalent measure, with density $\exp\big(\int \dot h \cdot \rmd \bfw - \frac{1}{2} \int \abs{\dot h}^2 \, \rmd t\big)$, and that translation by any other path gives a singular one.
+Maruyama in 1954 extended the formula to random drifts, and Girsanov in 1960 [](cite:girsanov1960) proved it in the generality of adapted drifts satisfying an integrability condition, as a tool for transforming one diffusion into another.
+The relative entropy formula of this chapter is its simplest information-theoretic consequence, and its use to bound the error of a generative model is recent.
+
+</History>
+
+# Summary
+
+Girsanov's theorem ([%full](statement:cm-girsanov)) changes the drift of a Brownian motion by reweighting paths with a stochastic exponential.
+Applied to two diffusions with the same diffusion coefficient, it gives the relative entropy between their path laws: that between the initial laws plus $\frac{1}{2} \EE^1 \int_0^T \abs{\sigma_t^\inv (b^1_t - b^2_t)(\bfx_t)}^2 \, \rmd t$, as an inequality in general and an equality when $\sigma$ is invertible ([%full](statement:cm-path-kl)).
+By data processing the same quantity bounds the relative entropy between the laws at any one time ([%full](statement:cm-marginal-kl)), and when the drifts coincide, relative entropy between two solutions is nonincreasing in time ([%full](statement:cm-contraction)).
+For constant drifts ([%full](statement:cm-constant-drift)) path and marginal relative entropies coincide, while for the Ornstein–Uhlenbeck process the marginal one decays exponentially ([%full](statement:cm-gaussian-means)).
+The next chapter uses the same change of measure for a different purpose, to condition a diffusion on its future.

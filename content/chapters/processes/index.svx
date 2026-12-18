@@ -1,0 +1,287 @@
+---
+title: Processes and their laws
+---
+
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import * as quantity from './statements/pr-quantity.md';
+	import * as image from './statements/pr-image.md';
+	import * as generative from './statements/pr-generative.md';
+	import * as cov from './statements/pr-change-of-variables.md';
+	import * as kl from './statements/pr-kl.md';
+	import * as klProps from './statements/pr-kl-props.md';
+	import * as mle from './statements/pr-mle.md';
+	import * as process from './statements/pr-process.md';
+	import * as kernel from './statements/pr-kernel.md';
+	import * as markov from './statements/pr-markov.md';
+	import * as generator from './statements/pr-generator.md';
+	import * as dynkin from './statements/pr-dynkin.md';
+	import * as ctmc from './statements/pr-ctmc.md';
+</script>
+
+A generative model is a recipe for producing an uncertain quantity whose law is close to a given one.
+Every recipe in this book produces it as the endpoint of a process, a family of uncertain quantities indexed by time.
+This chapter sets up the language for both.
+It fixes the notation of the book, describes laws as image measures, and introduces relative entropy, the measure of discrepancy between laws that every later bound is stated in.
+It then defines processes and their laws on path space, and Markov processes with their kernels and generators, which are the objects the remaining chapters of Part I make concrete.
+
+Measure-theoretic probability and stochastic calculus are assumed throughout, and nothing in this chapter will be new to a reader who knows them except, perhaps, the notation.
+What the chapter fixes is vocabulary, notation, and three facts used repeatedly: the change-of-variables formula for densities, the chain rule for relative entropy, and the martingale associated with a generator.
+
+# Uncertain quantities and their laws
+
+Everything in this book takes place on a single probability space $(\Omega, \scrF, \rmP)$.
+Nothing is ever said about $\Omega$ itself; only the laws of the measurable maps defined on it matter.
+
+<Statement {...quantity} />
+
+The book uses a fixed typographical convention, which makes it possible to tell at a glance what kind of object a symbol denotes.
+For each letter, say “x”:
+
+- $\bbX$ is a space, equipped with a σ-algebra $\scrX$; in most of the book $\bbX = \bbR^d$ with its Borel sets, and it is often a space of continuous paths;
+- $x \in \bbX$ is a point of that space, an ordinary deterministic value;
+- $\bfx : \Omega \to \bbX$ is an uncertain quantity taking values in $\bbX$;
+- $\mu_{\bfx}$ is the law of $\bfx$, and $p_{\bfx}$ is its density with respect to a reference measure fixed in advance, usually Lebesgue measure.
+
+Thus “$\bfx = x$” is an event, the set of $\omega$ with $\bfx(\omega) = x$, and $p_{\bfx}(x)$ is the value of the density of $\bfx$ at the point $x$.
+Pairs of quantities are quantities: $(\bfx, \bfy) : \Omega \to \bbX \times \bbY$ is measurable for the product σ-algebra, and its law $\mu_{\bfx, \bfy}$ is the *joint law*.
+When $\bbX = \bbR^n$ and $\bbY = \bbR^m$, the pair $(x, y)$ is also the column vector of $\bbR^{n + m}$ with $x$ above $y$: throughout the book, a tuple written with commas stacks its entries.
+
+A measure $\mu$ is written with a placeholder for its argument, as $\mu(\rmd x)$.
+Then $\int f(x) \, \mu(\rmd x)$ is the integral of $f$ against $\mu$, “$\nu(\rmd x) = p(x) \, \mu(\rmd x)$” says that $\nu$ has density $p$ with respect to $\mu$, and Lebesgue measure on $\bbR^d$ is $\rmd x$.
+A function is never named by its argument.
+$p_{\bfx}$ is a function and $p_{\bfx}(x)$ a number, and a conditional density of $\bfx$ given $\bfy$ is a function of two arguments, written $p_{\bfx \mid \bfy}(x \mid y)$.
+A subscript that is a time or an index is part of a function's name: from [](chap:diffusions) on, $p_t$ is the name of the density of a quantity $\bfx_t$, declared where it is used.
+
+## Image measures
+
+The law of a quantity is an instance of a general construction.
+
+<Statement {...image} />
+
+The law of $\bfx$ is $\mu_{\bfx} = \bfx \push \rmP$.
+If $\bfy = f(\bfx)$, then $\mu_{\bfy} = f \push \mu_{\bfx}$, because $\{\bfy \in B\} = \{\bfx \in f^\inv(B)\}$.
+Integrals against an image measure are computed by the change-of-variables formula for image measures, which follows from the definition for indicators and then by linearity and monotone convergence:
+
+$$
+	\int_{\bbY} g(y) \, (f \push \mu)(\rmd y) = \int_{\bbX} g\big(f(x)\big) \, \mu(\rmd x) @tag(pr-image-integral)
+$$
+
+for every measurable $g : \bbY \to [0, \infty]$, and for every $g$ for which one side is finite when $g$ is replaced by $\abs{g}$.
+With $\mu = \rmP$ it reads $\EE g(\bfy) = \int g(y) \, \mu_{\bfy}(\rmd y)$, which is how expectations are computed throughout.
+
+The image measure is what a generative model computes.
+
+<Statement {...generative} />
+
+The definition is deliberately bare.
+It says nothing about how $g$ is found, and nothing about how it is evaluated; in the chapters that follow, $g$ is the solution map of a differential equation, ordinary or stochastic, from time $T$ back to time $0$, and the randomness $\bfz$ is the initial value together with, for a stochastic equation, the driving noise.
+What makes the problem hard is that $\mu$ is known only through a finite sample, and $\bbX$ is of very high dimension.
+
+When $g$ is a diffeomorphism between open subsets of $\bbR^d$, the density of the image is given by the Jacobian.
+
+<Statement {...cov} />
+
+<Proof>
+
+For a Borel set $B \subseteq V$, the change-of-variables theorem for the diffeomorphism $f^\inv : V \to U$ gives
+
+$$
+	\int_{f^\inv(B)} p(x) \, \rmd x = \int_B p\big(f^\inv(y)\big) \abs{\det D f^\inv(y)} \, \rmd y,
+$$
+
+and the left side is $(f \push \mu)(B)$.
+Since $D f^\inv(y) = D f(f^\inv(y))^\inv$, the two expressions for the density agree.
+
+</Proof>
+
+The formula is the basis of *normalising flows*, generative models in which $g$ is an explicitly invertible map whose Jacobian determinant is cheap to compute.
+[](chap:continuity-equation) derives its infinitesimal version, which turns the determinant into an integral of a divergence along a trajectory.
+
+# Relative entropy
+
+To say that a generated law is close to the data law, a discrepancy between laws is needed.
+Several are used in the book (the total variation, the Wasserstein distance of [](chap:optimal-transport), the Fisher divergence of [](chap:langevin)), but the one that appears most naturally is relative entropy.
+
+<Statement {...kl} />
+
+The integrand is defined $\mu$-almost everywhere, and the integral makes sense in $[0, \infty]$: writing $\rho \defeq \rmd \mu / \rmd \nu$, the negative part of $\rho \log \rho$ is bounded by $1/e$, so $\int \rho \log \rho \, \rmd \nu$ is well defined when $\nu$ is a probability.
+Relative entropy is not symmetric and not a metric.
+Its usefulness comes from three properties.
+
+<Statement {...klProps} />
+
+<Proof>
+
+1. The function $\phi(r) \defeq r \log r$ is strictly convex on $[0, \infty)$.
+   With $\rho = \rmd \mu / \rmd \nu$, Jensen's inequality gives
+
+   $$
+   	\KL(\mu \mid \nu) = \int \phi(\rho) \, \rmd \nu \ge \phi\Big(\int \rho \, \rmd \nu\Big) = \phi(1) = 0,
+   $$
+
+   with equality if and only if $\rho$ is $\nu$-almost surely constant, hence equal to $1$.
+
+2. If $\mu \not\ll \nu$, both sides are infinite: some $A \in \scrX$ has $\nu(A) = 0$ and $\mu(A) > 0$, and the set $A \times \bbY$ shows that $\mu_{\bfx \bfy} \not\ll \nu_{\bfx \bfy}$.
+   Otherwise, let $\rho$ be the density of the joint laws.
+   The marginal density is $\rho_X(x) \defeq \int \rho(x, y) \, \nu_{\bfy \mid \bfx}(\rmd y \mid x)$, and where it is positive, $\rho(x, y) / \rho_X(x)$ is a density of $\mu_{\bfy \mid \bfx}(\cdot \mid x)$ with respect to $\nu_{\bfy \mid \bfx}(\cdot \mid x)$, as one checks by integrating it against a product of indicators.
+   Then $\log \rho = \log \rho_X + \log(\rho / \rho_X)$, and integrating against $\mu$, disintegrated as $\mu_{\bfx}(\rmd x) \, \mu_{\bfy \mid \bfx}(\rmd y \mid x)$, gives the formula.
+   The splitting of the integral is legitimate because the negative parts of both terms have finite integral, by the bound on $\phi$ above applied to each.
+
+3. Let $\bfy = f(\bfx)$ under both laws.
+   Then the joint law of $(\bfy, \bfx)$ is determined by the law of $\bfx$, and the chain rule, applied to $(\bfy, \bfx)$ in the two orders, gives
+
+   $$
+   	\KL(\mu_{\bfx} \mid \nu_{\bfx}) = \KL(f \push \mu_{\bfx} \mid f \push \nu_{\bfx}) + \int \KL\big(\mu_{\bfx \mid \bfy}(\cdot \mid y) \mid \nu_{\bfx \mid \bfy}(\cdot \mid y)\big) \, (f \push \mu_{\bfx})(\rmd y),
+   $$
+
+   because $\bfy$ is a function of $\bfx$, so that the conditional law of $\bfy$ given $\bfx$ is the same point mass under both laws, and the first application gives $\KL(\mu_{\bfx} \mid \nu_{\bfx})$ for the joint relative entropy.
+   The last term is nonnegative by part 1.
+
+</Proof>
+
+The *data-processing inequality* of part 3 is used in every chapter that bounds an error.
+Its typical use compares two processes: the relative entropy between their laws on path space bounds that between their laws at any one time, because evaluation at a time is a measurable map of the path.
+[](chap:change-of-measure) computes the former for diffusions, and [](chap:diffusion-models) uses the inequality to bound the error of a diffusion model.
+
+The connection between relative entropy and statistics is maximum likelihood.
+A *statistical model* is a family $(\mu_\theta)_{\theta \in \Theta}$ of laws, here with densities $p_\theta$; *fitting* it to data means choosing $\theta$, and an *estimator* is a rule for doing so from a sample.
+
+<Statement {...mle} />
+
+<Proof>
+
+Expand $\log(p_\star / p_\theta) = \log p_\star - \log p_\theta$ and integrate against $\mu_\star$; both integrals are finite by hypothesis.
+
+</Proof>
+
+Minimising the expected negative log-likelihood is therefore minimising the relative entropy from the data law to the model.
+The data law is not available, but its expectations are approximated by averages over the sample, $\frac{1}{n} \sum_i -\log p_\theta(x_i)$, and minimising this average is the *maximum-likelihood estimator*.
+In the machine-learning literature a function of $\theta$ that is an expectation under the data law and that is minimised to fit the model is a *loss*, its sample average is the *empirical loss*, and minimising the latter by stochastic gradient descent is *training*.
+Much of this book consists of finding losses whose minimisers are known exactly, when the class of candidate functions is large enough, and which can be computed from samples.
+
+# Processes and path space
+
+A *process* is a collection of uncertain quantities indexed by time.
+
+<Statement {...process} />
+
+The σ-algebra $\scrC$ coincides with the Borel σ-algebra of the uniform topology, under which path space is Polish.
+So a process with continuous paths is a single uncertain quantity $\bfx : \Omega \to \Path([0, T]; \bbR^d)$, its *law* or *path law* $\mu_{\bfx}$ is a probability on path space, and it is determined by the finite-dimensional distributions.
+Conversely, Kolmogorov's extension and continuity theorems construct a path law from consistent finite-dimensional distributions satisfying a moment bound [§2.2](cite:karatzas1991).
+Path space being Polish, regular conditional distributions of a path given any quantity exist, and [](chap:conditioning) uses them to describe bridges.
+
+Filtrations satisfy the usual conditions, martingales are taken with continuous paths, and *Brownian motion* in $\bbR^d$ is written $\bfw$: a continuous process with $\bfw_0 = 0$ and independent increments $\bfw_t - \bfw_s \sim \calN(0, (t - s) I)$, adapted to the filtration and with $\bfw_t - \bfw_s$ independent of $\scrF_s$.
+Stochastic integrals are Itô integrals, and an *Itô process* is a process of the form $\bfx_t = \bfx_0 + \int_0^t \bfb_s \, \rmd s + \int_0^t \bfsigma_s \, \rmd \bfw_s$ with progressively measurable, suitably integrable $\bfb$ and $\bfsigma$, written in differential notation as $\rmd \bfx_t = \bfb_t \, \rmd t + \bfsigma_t \, \rmd \bfw_t$.
+Itô's formula for such processes is used without comment [Theorem 3.3.6](cite:karatzas1991).
+
+<History title="Kolmogorov's axioms">
+
+That a probability is a measure, an event a measurable set, and a random variable a measurable function is the content of Kolmogorov's *Grundbegriffe der Wahrscheinlichkeitsrechnung* of 1933 [](cite:kolmogorov1933).
+The book also contains the extension theorem, which was its main technical novelty: before it, there was no satisfactory way to speak of a probability on a space of infinitely many coordinates, and so no rigorous meaning for a random function.
+Two years earlier Kolmogorov had published a long paper on the analytic methods of probability theory [](cite:kolmogorov1931), in which the forward and backward equations of [](chap:diffusions) appear in general form.
+The axioms were therefore designed with continuous-time processes in view, and the theory of diffusions is as old as the measure-theoretic foundations.
+
+</History>
+
+# Markov processes, kernels and generators
+
+Every process in this book is Markov: its future depends on its past only through its present.
+The language for this is that of kernels.
+
+<Statement {...kernel} />
+
+A kernel acts on functions from the left and on measures from the right.
+For a bounded measurable $f$ on $\bbY$, $\kappa f(x) \defeq \int f(y) \, \kappa(x, \rmd y)$ is a bounded measurable function on $\bbX$, and for a probability $\mu$ on $\bbX$, $\mu \kappa(\rmd y) \defeq \int \kappa(x, \rmd y) \, \mu(\rmd x)$ is a probability on $\bbY$.
+The first is the conditional expectation of $f$ of the output given the input, and the second the law of the output when the input has law $\mu$.
+Kernels compose: $\kappa \lambda(x, \rmd z) \defeq \int \lambda(y, \rmd z) \, \kappa(x, \rmd y)$.
+A regular conditional distribution $\mu_{\bfy \mid \bfx}$ is a kernel, and conversely a law $\mu$ on $\bbX$ and a kernel $\kappa$ define the joint law $\mu(\rmd x) \, \kappa(x, \rmd y)$ on $\bbX \times \bbY$, under which $\kappa$ is a version of the conditional law of the second coordinate given the first.
+
+<Statement {...markov} />
+
+Applying the Markov property at two times gives the *Chapman–Kolmogorov equations*
+
+$$
+	P_{s, u} = P_{s, t} P_{t, u}, \qquad s \le t \le u, @tag(pr-chapman)
+$$
+
+which hold $\mu_{\bfx_s}$-almost everywhere and which, in the constructions of this book, hold everywhere.
+The marginal laws $\mu_t \defeq \mu_{\bfx_t}$ evolve by $\mu_t = \mu_s P_{s, t}$, and the finite-dimensional distributions are iterated integrals:
+
+$$
+	\rmP(\bfx_{t_0} \in B_0, \dots, \bfx_{t_n} \in B_n) = \int_{B_0} \mu_{t_0}(\rmd x_0) \int_{B_1} P_{t_0, t_1}(x_0, \rmd x_1) \cdots \int_{B_n} P_{t_{n-1}, t_n}(x_{n-1}, \rmd x_n).
+$$
+
+So the law of a Markov process is determined by its initial law and its kernels.
+A process is *time-homogeneous* when $P_{s, t}$ depends only on $t - s$; then $P_t \defeq P_{0, t}$ satisfies $P_{s + t} = P_s P_t$, a *semigroup* of operators on bounded measurable functions.
+
+The kernels $P_{s, t}$ are rarely available in closed form.
+What is available is their behaviour over infinitesimal times.
+
+<Statement {...generator} />
+
+For a time-homogeneous process, the semigroup property gives $\frac\star{\rmd t} P_t f = P_t L f$, and also $L P_t f$ wherever this makes sense, so that formally $P_t = e^{t L}$.
+The generator is the infinitesimal description of the process, and specifying a process by its generator is the norm: [](chap:diffusions) shows that a stochastic differential equation is precisely a way of specifying a second-order differential operator as a generator.
+The first consequence of having a generator is a martingale.
+
+<Statement {...dynkin} />
+
+<Proof>
+
+Fix $s \le t$.
+By the Markov property and the semigroup property,
+
+$$
+	\EE\big[f(\bfx_t) \mid \scrF_s\big] = P_{t - s} f(\bfx_s),
+$$
+
+and by Fubini's theorem, justified by the boundedness of $L f$,
+
+$$
+	\EE\Big[\int_s^t L f(\bfx_r) \, \rmd r \Bigm\vert \scrF_s\Big] = \int_s^t P_{r - s} L f(\bfx_s) \, \rmd r.
+$$
+
+The function $r \mapsto P_r f(x)$ has derivative $P_r L f(x)$: the difference quotient $(P_{r + h} f - P_r f) / h = P_r \big( (P_h f - f)/h \big)$ converges uniformly, because $P_r$ is a contraction in the supremum norm.
+So $\int_0^{t - s} P_r L f \, \rmd r = P_{t - s} f - f$, and the conditional expectation of $\bfm_t - \bfm_s$ given $\scrF_s$ vanishes.
+Adaptedness and integrability are clear.
+
+</Proof>
+
+The martingale $\bfm$ says that $L f(\bfx_t)$ is the instantaneous rate of change of the conditional expectation of $f(\bfx_t)$.
+Taking expectations gives
+
+$$
+	\frac\star{\rmd t} \int f \, \rmd \mu_t = \int L f \, \rmd \mu_t, @tag(pr-forward-weak)
+$$
+
+the weak form of the equation for the marginal laws.
+For diffusions this becomes the Fokker–Planck equation of [](chap:diffusions), and its rewriting as a continuity equation in [](chap:continuity-equation) is the origin of the probability flow.
+A finite state space shows all of this without analysis.
+
+<Statement {...ctmc} />
+
+<Proof>
+
+The matrix exponential satisfies $e^{(s + t) Q} = e^{s Q} e^{t Q}$ and $\frac\star{\rmd t} e^{t Q} = Q e^{t Q}$.
+Its entries are nonnegative: $Q + c I$ has nonnegative entries for $c$ large, and $e^{t Q} = e^{-c t} e^{t (Q + c I)}$.
+Its rows sum to one, because $Q \ind = 0$ implies $e^{t Q} \ind = \ind$.
+So $P_t$ is a semigroup of transition matrices, and by Kolmogorov's extension theorem there is a Markov process with these kernels and any initial law.
+The generator on functions $f \in \bbR^S$ is $\lim (e^{t Q} f - f) / t = Q f$.
+
+</Proof>
+
+The equation $\frac\star{\rmd t} \mu_t = \mu_t Q$ for the row vector of marginal probabilities is the finite-dimensional forward equation, and $\frac\star{\rmd t} P_t f = Q P_t f$ the backward equation.
+A diffusion is the same structure with $Q$ replaced by a second-order differential operator.
+
+# Summary
+
+The book works on one probability space, with the typographical conventions of [%full](statement:pr-quantity).
+A generative model for a law $\mu$ is a map whose image of a simple law approximates $\mu$ ([%full](statement:pr-generative)), and the density of an image under a diffeomorphism is given by the Jacobian ([%full](statement:pr-change-of-variables)).
+Relative entropy ([%full](statement:pr-kl)) is nonnegative, satisfies a chain rule over disintegrations, and cannot increase under a measurable map ([%full](statement:pr-kl-props)); maximum likelihood minimises it ([%full](statement:pr-mle)).
+
+A process with continuous paths is an uncertain quantity in path space ([%full](statement:pr-process)), whose law is determined by its finite-dimensional distributions.
+A Markov process is described by kernels ([%full](statement:pr-kernel), [%full](statement:pr-markov)) and, infinitesimally, by a generator ([%full](statement:pr-generator)), and $f(\bfx_t) - \int_0^t L f(\bfx_s) \, \rmd s$ is a martingale ([%full](statement:pr-dynkin)).
+On a finite set the kernels are matrix exponentials ([%full](statement:pr-ctmc)).
+The next chapter makes the generator concrete for diffusions, where it is a second-order differential operator, and derives the equations that govern their laws.

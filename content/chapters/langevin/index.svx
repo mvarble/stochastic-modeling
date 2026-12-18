@@ -2,4 +2,233 @@
 title: Langevin dynamics
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import LangevinPlot from './LangevinPlot.svelte';
+	import * as langevin from './statements/lv-langevin.md';
+	import * as invariant from './statements/lv-invariant.md';
+	import * as fisher from './statements/lv-fisher.md';
+	import * as dissipation from './statements/lv-dissipation.md';
+	import * as lsi from './statements/lv-lsi.md';
+	import * as bakryEmery from './statements/lv-bakry-emery.md';
+	import * as exponential from './statements/lv-exponential.md';
+	import * as ouForgets from './statements/lv-ou-forgets.md';
+	import * as gradientFlow from './statements/lv-gradient-flow.md';
+	import * as ula from './statements/lv-ula.md';
+	import * as ulaGaussian from './statements/lv-ula-gaussian.md';
+	import * as mala from './statements/lv-mala.md';
+</script>
+
+Given a density known up to its normalising constant, $\pi(x) \propto e^{-U(x)}$, how can it be sampled?
+The Langevin diffusion answers with a stochastic differential equation whose drift is $-\nabla U$, the score of $\pi$, and whose invariant law is $\pi$.
+This chapter proves that, and then asks how fast the diffusion forgets its initial law.
+The answer is in relative entropy, which decreases at the rate given by the relative Fisher information, and decays exponentially under a log-Sobolev inequality.
+The same computation shows that the Fokker–Planck equation of the Langevin diffusion is the steepest descent of relative entropy in the geometry of [](chap:optimal-transport).
+
+Two consequences are used later.
+The first is quantitative: the Ornstein–Uhlenbeck process, which is the Langevin diffusion of the standard Gaussian, forgets its initial law exponentially fast in relative entropy, and this controls the first error term of a diffusion model.
+The second is a sampler: Langevin steps correct a law towards $\pi$ using only its score, which diffusion models and energy-based models both exploit.
+The chapter ends with the discretisation that is actually run, its bias, and its Metropolis correction.
+It uses [](chap:diffusions), [](chap:change-of-measure), [](chap:continuity-equation) and [](chap:optimal-transport).
+
+# The Langevin diffusion
+
+<Statement {...langevin} />
+
+<Statement {...invariant} />
+
+<Proof>
+
+Write $\pi(\rmd x) = Z^\inv e^{-U(x)} \, \rmd x$.
+For $f, g \in C_c^2$, $\Delta g - \nabla U \cdot \nabla g = e^{U} \divg(e^{-U} \nabla g)$, so by the divergence theorem
+
+$$
+	\int f \, L g \, \rmd \pi = Z^\inv \int f \divg(e^{-U} \nabla g) \, \rmd x = -Z^\inv \int \nabla f \cdot \nabla g \, e^{-U} \, \rmd x = -\int \nabla f \cdot \nabla g \, \rmd \pi.
+$$
+
+Taking $f = 1$ on the support of $g$ gives $\int L g \, \rmd \pi = 0$, so the constant curve $\mu_t = \pi$ solves the weak forward equation of [%full](statement:df-fokker-planck).
+Uniqueness for that equation with a Lipschitz drift and constant diffusion coefficient [](cite:bogachev2015) identifies it with the law of $\bfx_t$ when $\bfx_0 \sim \pi$.
+
+</Proof>
+
+Symmetry of the generator in $L^2(\pi)$ is *reversibility*: if $\bfx_0 \sim \pi$, the process run backwards in time has the same law as the process run forwards.
+[](chap:time-reversal) returns to time reversal for diffusions that are not in equilibrium, where it is not a symmetry but a construction.
+
+<History title="Langevin's equation">
+
+In 1908 Paul Langevin [](cite:langevin1908) gave a derivation of Einstein's diffusion law for a Brownian particle that he presented as much simpler than Einstein's.
+He wrote Newton's law for the particle with two forces from the surrounding fluid: a viscous friction proportional to the velocity, and a rapidly fluctuating force with zero mean.
+The diffusion in this chapter is the *overdamped* limit of his equation, in which friction is so strong that inertia can be neglected and the velocity is slaved to the force $-\nabla U$ plus noise.
+The use of the equation to sample from a density given up to a constant came seven decades later, in computational physics and then in statistics, and its convergence theory, the subject of this chapter, is due largely to Bakry and Émery's work of 1985 on functional inequalities and to its descendants [](cite:bakry2014).
+
+</History>
+
+# Convergence in relative entropy
+
+How quickly does $\mu_t$, the law of $\bfx_t$, approach $\pi$?
+By [%full](statement:cm-contraction) relative entropy to the invariant law never increases.
+The rate at which it decreases is a second divergence.
+
+<Statement {...fisher} />
+
+The Fisher divergence compares scores, and it depends on $\pi$ only through $\nabla U$, so it can be evaluated for an unnormalised $\pi$.
+It is not symmetric, it is infinite unless $\mu$ has a weakly differentiable density, and it vanishes exactly when the two scores agree $\mu$-almost everywhere, which for a positive density on $\bbR^d$ forces $\mu = \pi$.
+[](chap:score-matching) shows that it can also be estimated from samples of $\mu$ without knowing $p$.
+
+<Statement {...dissipation} />
+
+<Proof>
+
+Since $\nabla \pi \propto -\nabla U \, e^{-U}$, the Fokker–Planck equation $\partial_t p_t = \divg(p_t \nabla U) + \Delta p_t$ can be written
+
+$$
+	\partial_t p_t = \divg\Big( p_t \nabla \log \frac{p_t}{\pi} \Big). @tag(lv-fp)
+$$
+
+Differentiate $\KL(\mu_t \mid \pi) = \int p_t \log(p_t / \pi) \, \rmd x$ under the integral, which the hypotheses allow:
+
+$$
+	\frac{\rmd}{\rmd t} \KL(\mu_t \mid \pi) = \int \partial_t p_t \Big( \log \frac{p_t}{\pi} + 1 \Big) \rmd x = -\int p_t \Big\lvert \nabla \log \frac{p_t}{\pi} \Big\rvert^2 \rmd x,
+$$
+
+after an integration by parts whose boundary terms vanish by the decay hypothesis; the constant $1$ contributes nothing because the total mass is conserved.
+
+</Proof>
+
+The identity is the analogue, for laws, of the fact that a function decreases along its gradient flow at the rate of the squared norm of its gradient.
+The last section of the chapter makes this precise.
+To turn it into a rate, the Fisher divergence must control the relative entropy.
+
+<Statement {...lsi} />
+
+<Statement {...bakryEmery} />
+
+A log-Sobolev inequality is a property of $\pi$ alone.
+Strong convexity of $U$ is sufficient but far from necessary: by the Holley–Stroock perturbation principle a log-Sobolev inequality survives a bounded perturbation of $U$, with a constant degraded by the exponential of the oscillation of the perturbation [Chapter 5](cite:bakry2014).
+For a double well, $U(x) = (\abs{x}^2 - a^2)^2$, the constant degrades exponentially in the height of the barrier between the wells, which is the quantitative form of the observation that the diffusion takes exponentially long to cross from one well to the other.
+
+<Statement {...exponential} />
+
+<Proof>
+
+By [%full](statement:lv-dissipation) and the inequality, $\frac{\rmd}{\rmd t} \KL(\mu_t \mid \pi) \le -2 \lambda \KL(\mu_t \mid \pi)$, and Grönwall's inequality gives the bound.
+
+</Proof>
+
+The Ornstein–Uhlenbeck process with parameter $\theta$ is the Langevin diffusion of $\calN(0, I)$, for which $U(x) = \frac{1}{2} \abs{x}^2$ and $\nabla^2 U = I$, run at speed $\theta$.
+
+<Statement {...ouForgets} />
+
+<Proof>
+
+For $\theta = 1$ this is [%full](statement:lv-exponential) with $\lambda = 1$, by [%full](statement:lv-bakry-emery), applied on $[s, t]$ for $s > 0$, where the densities are smooth and positive by [%full](statement:df-smoothing); the decay hypothesis holds because each $p_t$ is a Gaussian mixture.
+For general $\theta$, the process is the one with $\theta = 1$ evaluated at time $\theta t$.
+
+</Proof>
+
+Relative entropy from the data law itself is usually infinite, since the data law has no density; the corollary is applied from a small positive time on, where [%full](statement:cm-gaussian-means) shows the relative entropy is finite but large.
+After that the decay is exponential, at a rate independent of the dimension.
+
+# The Fokker–Planck equation as a gradient flow
+
+Equation [](eq:lv-fp) says that the laws of the Langevin diffusion solve the continuity equation with the velocity field
+
+$$
+	v_t \defeq -\nabla \log \frac{p_t}{\pi} = -\nabla U - \nabla \log p_t. @tag(lv-velocity)
+$$
+
+This is the probability flow of [%full](statement:ce-probability-flow) for $b = -\nabla U$ and $g^2 = 2$.
+It is a gradient, so by [%full](statement:ot-tangent) it is the least-energy field generating the curve, and [%full](statement:lv-dissipation) says that relative entropy decreases at the rate of its kinetic energy.
+The next proposition says that no other field decreases relative entropy faster for the same kinetic energy.
+
+<Statement {...gradientFlow} />
+
+<Proof>
+
+For a curve generated by $w$, differentiate $\KL(\mu_t \mid \pi) = \int p_t \log(p_t / \pi) \, \rmd x$ and use the continuity equation $\partial_t p_t = -\divg(p_t w_t)$:
+
+$$
+	\frac{\rmd}{\rmd t} \KL(\mu_t \mid \pi) = -\int \divg(p_t w_t) \Big( \log \frac{p_t}{\pi} + 1 \Big) \rmd x = \int \nabla \log \frac{p_t}{\pi} \cdot w_t \, \rmd \mu_t,
+$$
+
+with the boundary terms vanishing under the regularity assumed.
+By the Cauchy–Schwarz inequality in $L^2(\mu_t)$ the right side is at least $-\norm{\nabla \log(p_t / \pi)} \norm{w_t}$, with equality exactly when $w_t$ is a nonpositive multiple of $\nabla \log(p_t / \pi)$.
+
+</Proof>
+
+The derivative of relative entropy along a curve is the inner product, in $L^2(\mu_t)$, of the velocity with $\nabla \log(p_t / \pi)$, which is therefore the gradient of relative entropy in Otto's geometry, and the Langevin diffusion's laws follow its negative.
+This is the sense in which the Fokker–Planck equation is the *Wasserstein gradient flow* of relative entropy.
+Jordan, Kinderlehrer and Otto [](cite:jordan1998) proved its discrete-time form: for a step $h > 0$, the minimising-movement scheme
+
+$$
+	\mu_{k+1} \in \argmin_{\mu \in \Prob_2} \Big\{ \KL(\mu \mid \pi) + \frac{1}{2 h} \Wass_2(\mu, \mu_k)^2 \Big\}
+$$
+
+converges, as $h \downarrow 0$ with $k h \to t$, to the solution of the Fokker–Planck equation.
+The scheme is the implicit Euler method for a gradient flow, written with the Wasserstein distance in place of the Euclidean one.
+[](chap:energy-matching) returns to dynamics of this form, with a potential energy alone.
+
+# Discretisation
+
+The diffusion is run in discrete time.
+
+<Statement {...ula} />
+
+The chain is not exact: its invariant law, when it has one, differs from $\pi$.
+The Gaussian case shows by how much.
+
+<Statement {...ulaGaussian} />
+
+<Proof>
+
+The chain is $\bfx_{k+1} = (1 - h) \bfx_k + \sqrt{2 h} \, \bfxi_k$, an autoregression.
+Its stationary variance $s^2$ satisfies $s^2 = (1 - h)^2 s^2 + 2 h$, whence $s^2 = 2 / (2 - h)$, and for $h \in (0, 2)$ the variance of $\bfx_k$ converges geometrically to it from any initial value.
+
+</Proof>
+
+The bias is of order $h$ in the variance, so of order $h$ in relative entropy and of order $\sqrt{h}$ times the dimension's square root in Wasserstein distance when the coordinates are independent.
+For general strongly convex $U$ with Lipschitz gradient, nonasymptotic bounds of this form were proved by Dalalyan [](cite:dalalyan2017) and by Durmus and Moulines [](cite:durmus2019): for step sizes below the inverse of the Lipschitz constant of $\nabla U$, the Wasserstein distance between the law of $\bfx_k$ and $\pi$ is at most a geometrically decaying term plus a bias of order $\sqrt{h d}$, with constants depending on the convexity and smoothness of $U$.
+The bias can be removed exactly by a Metropolis–Hastings correction.
+
+<Statement {...mala} />
+
+<Proof>
+
+Write $K(x, \rmd y) = q(x, y) \alpha(x, y) \, \rmd y + r(x) \delta_x(\rmd y)$, where $r(x)$ is the rejection probability.
+For $x \ne y$, $\pi(x) q(x, y) \alpha(x, y) = \min\{\pi(x) q(x, y), \pi(y) q(y, x)\}$ is symmetric in $(x, y)$, so the absolutely continuous part of $\pi(\rmd x) K(x, \rmd y)$ is symmetric, and the singular part $r(x) \pi(\rmd x) \delta_x(\rmd y)$ is symmetric because it lives on the diagonal.
+Symmetry of $\pi(\rmd x) K(x, \rmd y)$ (*detailed balance*) gives invariance by integrating out $x$.
+
+</Proof>
+
+The normalising constant of $\pi$ cancels in the acceptance ratio, so the corrected chain also needs only $U$ up to a constant.
+The price is that the step size must shrink with the dimension to keep the acceptance rate away from zero, like $d^{-1/3}$ for this proposal according to the optimal-scaling analyses that followed Roberts and Tweedie's work [](cite:roberts1996).
+
+<LangevinPlot>
+
+Sampling the asymmetric double well $\pi \propto e^{-U}$ with $U(x) = (x^2 - 4)^2 / 8 - 0.6 x$, the black curve, by $1000$ independent chains.
+The histogram is the law of the chains after the selected number of steps.
+The unadjusted chain is biased: at large step sizes its histogram is visibly wider than $\pi$, while the adjusted chain is exact at every step size and pays with rejections.
+Both mix slowly between the wells: started in the left well, the chains take many steps to move the right proportion of their mass over the barrier, and the readout compares that proportion with its value under $\pi$.
+This is the slow mixing that a log-Sobolev constant degraded by the barrier predicts.
+
+</LangevinPlot>
+
+<History title="Metropolis, Hastings, and Langevin proposals">
+
+The Metropolis algorithm was introduced in 1953 [](cite:metropolis1953) to compute equilibrium properties of a system of interacting particles on one of the first electronic computers, with a symmetric random-walk proposal; Hastings [](cite:hastings1970) extended it in 1970 to asymmetric proposals.
+Using a discretised Langevin step as the proposal goes back to computational chemistry in the 1970s, and was analysed, and given the name *Metropolis-adjusted Langevin algorithm*, by Roberts and Tweedie in 1996 [](cite:roberts1996), who also showed that the unadjusted chain can fail to be ergodic when $\nabla U$ grows too fast.
+The unadjusted algorithm was revived for high-dimensional problems in statistics and machine learning after 2010, when nonasymptotic bounds showed that its bias is controlled and that dispensing with the accept–reject step can pay.
+
+</History>
+
+# Summary
+
+The Langevin diffusion $\rmd \bfx_t = -\nabla U(\bfx_t) \, \rmd t + \sqrt{2} \, \rmd \bfw_t$ ([%full](statement:lv-langevin)) has the reversible invariant law $\pi \propto e^{-U}$ ([%full](statement:lv-invariant)).
+Relative entropy to $\pi$ decreases at the rate of the Fisher divergence, the mean squared difference of scores ([%full](statement:lv-fisher), [%full](statement:lv-dissipation)), and decays like $e^{-2 \lambda t}$ under a log-Sobolev inequality with constant $\lambda$ ([%full](statement:lv-lsi), [%full](statement:lv-exponential)), which holds when $\nabla^2 U \succeq \lambda I$ ([%full](statement:lv-bakry-emery)).
+In particular the Ornstein–Uhlenbeck process forgets its initial law like $e^{-2 \theta t}$ in relative entropy ([%full](statement:lv-ou-forgets)).
+
+The laws of the Langevin diffusion move with velocity $-\nabla \log(p_t / \pi)$, the probability flow, which is the direction of steepest descent of relative entropy in the Wasserstein geometry ([%full](statement:lv-gradient-flow)).
+The Euler–Maruyama discretisation ([%full](statement:lv-ula)) has a bias of order $h$ in the Gaussian case ([%full](statement:lv-ula-gaussian)), which the Metropolis-adjusted algorithm removes ([%full](statement:lv-mala)).
+The next chapter combines the diffusions of this chapter with the couplings of the last.

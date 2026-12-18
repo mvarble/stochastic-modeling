@@ -1,5 +1,213 @@
 ---
-title: Schrödinger bridges
+title: Entropic transport and Schrödinger bridges
 ---
 
-Stub.
+<script>
+	import Statement from '$lib/components/Statement.svelte';
+	import Proof from '$lib/components/Proof.svelte';
+	import History from '$lib/components/History.svelte';
+	import SinkhornPlot from './SinkhornPlot.svelte';
+	import * as entropic from './statements/sb-entropic.md';
+	import * as structure from './statements/sb-structure.md';
+	import * as projection from './statements/sb-projection.md';
+	import * as sinkhorn from './statements/sb-sinkhorn.md';
+	import * as problem from './statements/sb-problem.md';
+	import * as staticDynamic from './statements/sb-static.md';
+	import * as markov from './statements/sb-markov.md';
+	import * as gaussianSb from './statements/sb-gaussian.md';
+</script>
+
+Optimal transport moves mass deterministically and along straight lines.
+A diffusion moves it randomly.
+This chapter studies the problem that combines the two: among all ways of moving a law $\mu$ to a law $\nu$ by a process that is, path by path, as close as possible to Brownian motion with a small variance $\epsilon$, find the most likely one.
+Its answer, the *Schrödinger bridge*, is a diffusion whose drift is the gradient of the logarithm of a space-time harmonic function, an h-transform of Brownian motion in the sense of [](chap:conditioning), and whose endpoint coupling solves an optimal transport problem regularised by relative entropy.
+
+The static problem, entropic optimal transport, is treated first, together with the Sinkhorn algorithm, which solves it by alternating projections in relative entropy.
+The dynamic problem is then reduced to the static one by the decomposition of path laws into bridges, [%full](statement:cd-reciprocal).
+The chapter uses [](chap:processes), [](chap:conditioning) and [](chap:optimal-transport).
+
+# Entropic optimal transport
+
+<Statement {...entropic} />
+
+The penalty $\epsilon \KL(\pi \mid \mu \otimes \nu)$ is the mutual information of the coupled quantities, times $\epsilon$: it is zero for the independent coupling and infinite for a deterministic coupling when $\nu$ has no atoms.
+So the problem interpolates between optimal transport, as $\epsilon \to 0$, and independence, as $\epsilon \to \infty$.
+The objective is strictly convex in $\pi$, and so its minimiser, when the value is finite, is unique.
+Its form is that of a Gibbs density.
+
+<Statement {...structure} />
+
+<Proof>
+
+Write $\pi^\ast$ for the coupling with the stated density, and let $\pi \in \Cpl(\mu, \nu)$ have $\KL(\pi \mid \mu \otimes \nu) < \infty$ and $\int c \, \rmd \pi < \infty$.
+Then $\pi \ll \pi^\ast$, since the density of $\pi^\ast$ is positive, and
+
+$$
+	\log \frac{\rmd \pi}{\rmd (\mu \otimes \nu)} = \log \frac{\rmd \pi}{\rmd \pi^\ast} + \frac{f(x) + g(y) - c(x, y)}{\epsilon}.
+$$
+
+Integrating against $\pi$, and using that its marginals are $\mu$ and $\nu$,
+
+$$
+	\int c \, \rmd \pi + \epsilon \KL(\pi \mid \mu \otimes \nu) = \epsilon \KL(\pi \mid \pi^\ast) + \int f \, \rmd \mu + \int g \, \rmd \nu.
+$$
+
+The last two terms do not depend on $\pi$, and the first is nonnegative and vanishes only for $\pi = \pi^\ast$ by [%full](statement:pr-kl-props).
+
+</Proof>
+
+The functions $f$ and $g$ are the *Schrödinger potentials*; they are determined up to adding a constant to one and subtracting it from the other, and they are the entropic analogues of the dual potentials of optimal transport.
+The theorem shows that a coupling of this product form is optimal; that one exists whenever the value is finite is a theorem of Csiszár [](cite:csiszar1975) and, in the form stated, of the theory surveyed by Léonard [](cite:leonard2014).
+The conditions on the potentials are the *Schrödinger system*: integrating the density over $y$ and over $x$ gives
+
+$$
+	e^{-f(x)/\epsilon} = \int e^{(g(y) - c(x, y))/\epsilon} \, \nu(\rmd y)
+$$
+
+and
+
+$$
+	e^{-g(y)/\epsilon} = \int e^{(f(x) - c(x, y))/\epsilon} \, \mu(\rmd x). @tag(sb-system)
+$$
+
+# The Sinkhorn algorithm
+
+The Schrödinger system suggests a fixed-point iteration: solve the first equation for $f$ given $g$, then the second for $g$ given $f$, and repeat.
+Each half-step makes one marginal exact, and it has a clean interpretation in terms of relative entropy.
+
+<Statement {...projection} />
+
+<Proof>
+
+By the chain rule of [%full](statement:pr-kl-props), for any $\pi'$ with first marginal $\mu$,
+
+$$
+	\KL(\pi' \mid \pi) = \KL(\mu \mid \pi_1) + \int \KL\big(\pi'_{\cdot \mid x} \mid \pi_{\cdot \mid x}\big) \, \mu(\rmd x) \ge \KL(\mu \mid \pi_1),
+$$
+
+where $\pi_1$ is the first marginal of $\pi$ and $\pi_{\cdot \mid x}$ its conditional law given the first coordinate.
+Equality holds exactly when the conditional laws of $\pi'$ are those of $\pi$, $\mu$-almost everywhere, which describes the coupling stated: it has first marginal $\mu$ and the conditional laws of $\pi$.
+
+</Proof>
+
+The minimiser, the *I-projection* of $\pi$ onto the set of laws with first marginal $\mu$, rescales $\pi$ by a function of $x$ alone.
+Starting from the Gibbs kernel $e^{-c/\epsilon} \, \mu \otimes \nu$ and projecting alternately onto the two marginal constraints keeps the density in the product form of [%full](statement:sb-structure) at every step, so if the iteration converges its limit is the entropic optimal coupling.
+For laws on finite sets this is the following matrix algorithm.
+
+<Statement {...sinkhorn} />
+
+<Proof>
+
+The updates are the two projections of [%full](statement:sb-projection) written for densities with respect to $\mu \otimes \nu$: the coupling $\diag(u) K \diag(w)$ has row sums $u \odot (K w)$, and the update of $u$ makes them equal to $\mu$, and similarly for the columns.
+Convergence of the scalings, for a matrix with positive entries, is the theorem of Sinkhorn and Knopp [](cite:sinkhorn1967); the limit has the product form of [%full](statement:sb-structure) and both marginals right, so it is the optimal coupling.
+The linear rate holds because the iteration is a contraction in Hilbert's projective metric [Chapter 4](cite:peyre2019).
+
+</Proof>
+
+The algorithm costs two matrix–vector products per iteration, which can be computed for very large problems, in parallel, and with convolutions when the cost is translation-invariant on a grid.
+Cuturi's observation of 2013 [](cite:cuturi2013) that this makes entropic optimal transport far cheaper than linear programming, at the price of a blurred coupling, made optimal transport a practical tool in machine learning.
+The rate degrades as $\epsilon \to 0$, and the iteration is run on the logarithms of the scalings to avoid underflow.
+
+<SinkhornPlot>
+
+Entropic optimal transport between the book's mixture (left margin, discretised on a grid) and $\calN(0, 1)$ (bottom margin), for the cost $\frac{1}{2} \abs{x - y}^2$.
+The shading is the coupling after the selected number of Sinkhorn iterations, the dashed curve is the graph of the optimal map of [%full](statement:ot-one-dim), and the margins compare the marginals of the current coupling (solid) with their targets (shaded).
+For small $\epsilon$ the coupling concentrates near the graph of the optimal map, and for large $\epsilon$ it spreads towards the independent coupling.
+The readout gives the transport cost of the current coupling against that of the optimal coupling, and the error in the marginals, which falls geometrically with the iterations, more slowly for smaller $\epsilon$.
+
+</SinkhornPlot>
+
+# The Schrödinger problem
+
+Now the dynamic problem.
+The reference is Brownian motion with a small variance, started from $\mu$.
+
+<Statement {...problem} />
+
+Relative entropy to $\rmR$ measures how unlikely a path law is from the point of view of the reference: by Sanov's theorem, it is the exponential rate at which the empirical law of $n$ independent reference paths lands near $\rmP$ as $n \to \infty$, the context in which Schrödinger asked his question.
+The decomposition into bridges reduces the problem to one about couplings.
+
+<Statement {...staticDynamic} />
+
+<Proof>
+
+For a path law $\rmP$ with endpoint law $\pi$, [%full](statement:cd-reciprocal) and the chain rule give
+
+$$
+	\KL(\rmP \mid \rmR) = \KL(\pi \mid \rmR_{01}) + \int \KL(\rmP^{x y} \mid \rmR^{x y}) \, \pi(\rmd x, \rmd y) \ge \KL(\pi \mid \rmR_{01}),
+$$
+
+with equality exactly when $\rmP$ has the bridges of $\rmR$.
+So the dynamic problem is the static problem of minimising $\KL(\pi \mid \rmR_{01})$ over $\pi \in \Cpl(\mu, \nu)$, with the bridges of $\rmR$ inserted.
+The endpoint law of the reference is $\rmR_{01}(\rmd x, \rmd y) = \mu(\rmd x) \, \varphi(y; x, \epsilon I) \, \rmd y$.
+For $\pi \in \Cpl(\mu, \nu)$ with $\nu(\rmd y) = q(y) \, \rmd y$,
+
+$$
+	\frac{\rmd \pi}{\rmd \rmR_{01}}(x, y) = \frac{\rmd \pi}{\rmd (\mu \otimes \nu)}(x, y) \, q(y) \, (2 \pi \epsilon)^{d/2} e^{\abs{x - y}^2 / (2 \epsilon)},
+$$
+
+and integrating its logarithm against $\pi$ gives
+
+$$
+	\KL(\pi \mid \rmR_{01}) = \frac{1}{\epsilon} \Big( \int \frac{1}{2} \abs{x - y}^2 \, \pi(\rmd x, \rmd y) + \epsilon \KL(\pi \mid \mu \otimes \nu) \Big) + \int q \log q \, \rmd y + \frac{d}{2} \log(2 \pi \epsilon),
+$$
+
+whose last two terms do not depend on $\pi$.
+
+</Proof>
+
+The Schrödinger bridge is therefore built in two steps: couple the endpoints by entropic optimal transport, then join each coupled pair by a Brownian bridge of variance $\epsilon$.
+As $\epsilon \to 0$ the coupling tends to the optimal one and the bridges collapse onto straight segments, so the Schrödinger bridge tends to the displacement interpolation of [%full](statement:ot-displacement) [](cite:leonard2014).
+It is not obvious from this description that the bridge is a Markov process, since it is a mixture of bridges whose endpoints are coupled in a way that depends on the whole of $\mu$ and $\nu$.
+It is, and it is a diffusion.
+
+<Statement {...markov} />
+
+<Proof>
+
+By [%full](statement:sb-structure) applied to the static problem, as rewritten in the proof of [%full](statement:sb-static), the optimal coupling has a density with respect to $\mu \otimes \nu$ of the form $e^{(f(x) + g(y) - \frac{1}{2} \abs{x - y}^2)/\epsilon}$, so its density with respect to $\rmR_{01}$ is a product $a(x) b(y)$, with $b(y) \defeq e^{g(y)/\epsilon} q(y) (2 \pi \epsilon)^{d/2}$ and $a(x) \defeq e^{f(x)/\epsilon}$.
+Since $\rmP^\ast$ is the mixture of the bridges of $\rmR$ over $\pi^\ast$, and $\rmR$ is the mixture of the same bridges over $\rmR_{01}$, it follows that $\rmP^\ast = a(\bfx_0) b(\bfx_1) \rmR$.
+The factor $a(\bfx_0)$ changes only the initial law, and by [%full](statement:cd-conditioning) the factor $b(\bfx_1)$ is the h-transform with $h(t, x) = \EE^{\rmR}[b(\bfx_1) \mid \bfx_t = x]$, whose diffusion matrix is $\epsilon I$.
+The initial law of $\rmP^\ast$ is $\mu$ because $\pi^\ast$ has first marginal $\mu$.
+
+</Proof>
+
+The drift $\epsilon \nabla \log h_t$ is the gradient of a potential, and $h$ solves the backward heat equation $\partial_t h + \frac{\epsilon}{2} \Delta h = 0$: it is the heat semigroup applied to $b$.
+The Schrödinger bridge is thus the unique path law with marginals $\mu$ and $\nu$ that is an h-transform of the reference, and the Schrödinger system [](eq:sb-system) is the pair of conditions that make its marginals right.
+Between Gaussians everything is explicit.
+
+<Statement {...gaussianSb} />
+
+<Proof>
+
+The static problem is entropic optimal transport between Gaussians for a quadratic cost, so by [%full](statement:sb-structure) its solution has a density $e^{(f(x) + g(y) - \frac{1}{2}(x - y)^2)/\epsilon}$ with respect to $\mu \otimes \nu$.
+Try quadratic potentials: then $\pi^\ast$ is Gaussian with standard marginals and some correlation $\rho$, and its density with respect to $\mu \otimes \nu$ has cross term $\rho x y / (1 - \rho^2)$, which must equal $x y / \epsilon$.
+This gives $\rho / (1 - \rho^2) = 1 / \epsilon$, whose root in $(0, 1)$ is the one stated, and the remaining quadratic terms are absorbed into $f$ and $g$.
+For the cost, $\EE \frac{1}{2} (\bfx - \bfy)^2 = 1 - \rho$.
+
+</Proof>
+
+As $\epsilon \to 0$, $\rho \to 1$ and the coupling becomes the identity map, the optimal transport from $\calN(0, 1)$ to itself; as $\epsilon \to \infty$, $\rho \to 0$ and the endpoints decouple.
+
+<History title="Schrödinger's question">
+
+In 1931 Erwin Schrödinger [](cite:schrodinger1931) asked the following question about a cloud of $n$ independent Brownian particles.
+Their positions are observed at time $0$, with empirical distribution close to $\mu$, and again at time $1$, with empirical distribution close to $\nu$, very different from what diffusion of $\mu$ predicts.
+Given this unlikely observation, what is the most likely way the cloud evolved in between?
+His answer was the system [](eq:sb-system), in which he saw a striking analogy with the way the wave function of quantum mechanics is determined by a pair of equations running forward and backward in time.
+The existence of solutions to the system was proved by Fortet in 1940 and by Beurling in 1960; the formulation as a minimisation of relative entropy on path space, which makes Sanov's theorem the bridge between the question and its answer, is due to Föllmer in the 1980s, and Léonard's survey [](cite:leonard2014) connects it with optimal transport.
+In generative modeling, Schrödinger bridges were proposed by De Bortoli, Thornton, Heng and Doucet [](cite:debortoli2021) as a way to transport noise to data in finite time, solved by alternating projections in the spirit of Sinkhorn's algorithm.
+
+</History>
+
+# Summary
+
+Entropic optimal transport adds $\epsilon$ times the mutual information to the transport cost ([%full](statement:sb-entropic)).
+Its unique solution has a Gibbs density $e^{(f(x) + g(y) - c(x, y))/\epsilon}$ with respect to the product of the marginals, and any coupling of that form is optimal ([%full](statement:sb-structure)).
+Rescaling a coupling by a function of one variable is the projection, in relative entropy, onto the couplings with a prescribed marginal ([%full](statement:sb-projection)), and alternating the two projections is the Sinkhorn algorithm, which converges linearly for finite laws ([%full](statement:sb-sinkhorn)).
+
+The Schrödinger problem minimises relative entropy to Brownian motion of variance $\epsilon$ among path laws with prescribed marginals at times $0$ and $1$ ([%full](statement:sb-problem)).
+By the decomposition into bridges, its solution is the mixture of Brownian bridges over the entropic optimal coupling for the cost $\frac{1}{2} \abs{x - y}^2$ ([%full](statement:sb-static)), and it is a diffusion with diffusion matrix $\epsilon I$ and drift $\epsilon \nabla \log h_t$, an h-transform of the reference ([%full](statement:sb-markov)).
+Between standard Gaussians the coupling is Gaussian with an explicit correlation ([%full](statement:sb-gaussian)).
+This ends Part II.
+Part III uses the probability flow, the Ornstein–Uhlenbeck process and the h-transform to reverse the noising of data.
